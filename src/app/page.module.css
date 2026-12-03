@@ -1139,3 +1139,141 @@
     text-align: center;
   }
 }
+
+
+/* Login dividido e painel inicial com calendário */
+.loginPage {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(390px, .88fr) minmax(480px, 1.12fr);
+  background: #fff;
+}
+
+.loginBrandPanel {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 38px clamp(28px, 5vw, 76px) 27px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 12% 82%, rgba(255,255,255,.12), transparent 19rem),
+    linear-gradient(150deg, #168d79 0%, #08745f 58%, #075c51 100%);
+}
+
+.loginBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.loginBrand .brandMark {
+  color: #08745f;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(0,0,0,.12);
+}
+.loginBrand > span:last-child strong,
+.loginBrand > span:last-child small { display: block; }
+.loginBrand > span:last-child strong { font-size: 17px; font-weight: 800; letter-spacing: -.4px; }
+.loginBrand > span:last-child small { margin-top: 4px; color: rgba(255,255,255,.7); font-size: 9px; font-weight: 800; letter-spacing: 1.5px; }
+.loginIntro { max-width: 460px; margin: clamp(42px, 7vh, 78px) 0 30px; }
+.loginEyebrow, .profileLabel { color: rgba(255,255,255,.72); font-size: 9px; font-weight: 800; letter-spacing: 1.65px; }
+.loginIntro h1 { margin-top: 13px; font-size: clamp(29px, 3.1vw, 43px); line-height: 1.12; letter-spacing: -1.6px; }
+.loginIntro p { max-width: 350px; margin-top: 12px; color: rgba(255,255,255,.78); font-size: 13px; line-height: 1.7; }
+.profileChooser { display: grid; gap: 10px; max-width: 470px; }
+.profileLabel { margin-bottom: 3px; }
+.profileOption {
+  width: 100%;
+  min-height: 69px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 15px;
+  border: 1px solid rgba(255,255,255,.19);
+  border-radius: 14px;
+  color: #fff;
+  background: rgba(255,255,255,.075);
+  text-align: left;
+  transition: transform .2s, background .2s, border-color .2s, box-shadow .2s;
+}
+.profileOption:hover { transform: translateX(4px); border-color: rgba(255,255,255,.52); background: rgba(255,255,255,.14); }
+.profileOptionActive { border-color: #fff; background: rgba(255,255,255,.2); box-shadow: 0 0 0 2px rgba(255,255,255,.12); }
+.profileIcon { width: 41px; height: 41px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 12px; color: #08745f; background: #fff; }
+.profileOption > span:nth-child(2) { flex: 1; }
+.profileOption strong, .profileOption small { display: block; }
+.profileOption strong { font-size: 13px; font-weight: 800; }
+.profileOption small { margin-top: 4px; color: rgba(255,255,255,.7); font-size: 10px; }
+.profileOption > svg:last-child { color: rgba(255,255,255,.72); transition: transform .2s; }
+.profileOption:hover > svg:last-child { transform: translateX(3px); }
+.loginBrandFooter { margin-top: auto; padding-top: 28px; color: rgba(255,255,255,.62); font-size: 10px; }
+.loginFormPanel { min-height: 100vh; position: relative; display: grid; place-items: center; padding: 60px 32px 80px; }
+.loginFormWrap { width: min(100%, 410px); }
+.loginFormIcon { width: 49px; height: 49px; display: grid; place-items: center; margin-bottom: 26px; border-radius: 15px; color: #168d79; background: #e8f7f3; }
+.loginFormWrap h2 { margin-top: 10px; color: #172d5d; font-size: 31px; font-weight: 800; letter-spacing: -1px; }
+.loginFormDescription { margin-top: 9px; color: #7583a0; font-size: 12px; line-height: 1.7; }
+.loginForm { display: grid; gap: 9px; margin-top: 29px; }
+.loginForm label { margin-top: 8px; color: #34496f; font-size: 11px; font-weight: 800; }
+.loginForm input { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #dce5f1; border-radius: 11px; outline: none; color: #1a315e; background: #fbfcff; font-size: 12px; transition: border-color .2s, box-shadow .2s, background .2s; }
+.loginForm input:focus { border-color: #1a9a80; background: #fff; box-shadow: 0 0 0 3px rgba(26,154,128,.11); }
+.loginForm input::placeholder { color: #a4aec0; }
+.loginSubmit { height: 49px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; border: 0; border-radius: 11px; color: #fff; background: linear-gradient(100deg, #08745f, #15977e); box-shadow: 0 9px 20px rgba(8,116,95,.17); font-size: 12px; font-weight: 800; transition: transform .2s, box-shadow .2s, opacity .2s; }
+.loginSubmit:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 13px 25px rgba(8,116,95,.23); }
+.loginSubmit:disabled { cursor: not-allowed; opacity: .48; }
+.loginHint { display: flex; align-items: flex-start; gap: 9px; margin-top: 23px; padding: 12px; border: 1px solid #e3edf1; border-radius: 10px; color: #71819a; background: #f7fafb; font-size: 10px; line-height: 1.6; }
+.loginHint svg { flex: 0 0 auto; color: #168d79; }
+.changeProfile { margin-top: 17px; padding: 0; border: 0; color: #168d79; background: transparent; font-size: 10px; font-weight: 800; }
+.loginCopyright { position: absolute; right: 32px; bottom: 25px; color: #a0aabe; font-size: 9px; }
+.loginCopyright span { padding: 0 5px; color: #168d79; }
+
+.calendarPanel { min-width: 0; padding: 21px; border: 1px solid #dce5f8; border-radius: 17px; background: #fff; box-shadow: 0 7px 20px rgba(31,65,133,.045); }
+.calendarControls { display: flex; gap: 6px; }
+.calendarControls button { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid #e2e9f5; border-radius: 9px; color: #536b94; background: #fff; transition: color .18s, border-color .18s, background .18s; }
+.calendarControls button:hover { color: #1765ed; border-color: #b9cdf2; background: #f4f7ff; }
+.calendarMonth { margin: 22px 0 13px; color: #1b356b; font-size: 16px; font-weight: 800; text-transform: capitalize; }
+.calendarGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.calendarWeekday { padding: 7px 0; color: #98a4ba; font-size: 9px; font-weight: 800; text-align: center; }
+.calendarDay, .calendarBlank { min-width: 0; height: 39px; position: relative; display: grid; place-items: center; border: 0; border-radius: 9px; color: #52678e; background: transparent; font-size: 11px; font-weight: 700; transition: background .18s, color .18s, transform .18s; }
+.calendarDay:hover { color: #1765ed; background: #edf3ff; transform: translateY(-1px); }
+.calendarDaySelected { color: #fff; background: #1765ed; box-shadow: 0 5px 12px rgba(23,101,237,.2); }
+.calendarDaySelected:hover { color: #fff; background: #1458d2; }
+.calendarDayDot { width: 4px; height: 4px; position: absolute; bottom: 5px; border-radius: 50%; background: #20a889; }
+.calendarDaySelected .calendarDayDot { background: #fff; }
+.calendarLegend { display: flex; flex-wrap: wrap; gap: 13px; margin-top: 15px; padding-top: 13px; border-top: 1px solid #edf1f8; }
+.calendarLegend span { display: inline-flex; align-items: center; gap: 6px; color: #7c8ba7; font-size: 9px; }
+.calendarLegend i { width: 7px; height: 7px; display: inline-block; border-radius: 50%; }
+.legendOccupied { background: #20a889; }
+.legendSelected { background: #1765ed; }
+.selectedDateInfo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 12px 13px; border-radius: 11px; background: #f5f8ff; }
+.selectedDateInfo strong { display: block; margin-top: 5px; color: #294475; font-size: 12px; text-transform: capitalize; }
+.previewTag { padding: 6px 8px; border-radius: 20px; color: #16846e; background: #e7f6f1; font-size: 8px; font-weight: 800; }
+.sidePanels { display: grid; align-content: start; gap: 13px; }
+.sidePanels .panel { min-height: 0; }
+.sidePanels .nextList li > span { display: grid; place-items: center; color: #168f78; background: #e7f7f2; }
+.tipCard { display: flex; gap: 11px; padding: 16px; border: 1px solid #dceee8; border-radius: 15px; color: #16846e; background: #f0faf6; }
+.tipCard > svg { flex: 0 0 auto; }
+.tipCard strong { display: block; color: #286a5d; font-size: 10px; }
+.tipCard p { margin-top: 5px; color: #6f9289; font-size: 9px; line-height: 1.55; }
+
+@media (max-width: 900px) {
+  .loginPage { grid-template-columns: minmax(300px, .9fr) minmax(340px, 1.1fr); }
+  .loginBrandPanel { padding-right: 28px; padding-left: 28px; }
+  .dashboardGrid { grid-template-columns: minmax(0, 1.25fr) minmax(230px, .85fr); }
+}
+@media (max-width: 700px) {
+  .loginPage { grid-template-columns: 1fr; }
+  .loginBrandPanel { min-height: auto; padding: 24px 22px 25px; }
+  .loginIntro { margin: 31px 0 22px; }
+  .loginIntro h1 { max-width: 460px; font-size: 31px; }
+  .profileChooser { grid-template-columns: 1fr; gap: 8px; }
+  .profileOption { min-height: 61px; }
+  .loginBrandFooter { margin-top: 23px; padding-top: 0; }
+  .loginFormPanel { min-height: 560px; padding: 45px 22px 85px; }
+  .loginFormWrap { max-width: 460px; }
+  .loginCopyright { right: 22px; bottom: 20px; left: 22px; text-align: center; }
+}
+@media (max-width: 560px) {
+  .dashboardGrid { grid-template-columns: 1fr; }
+  .calendarPanel { padding: 16px; }
+  .calendarDay, .calendarBlank { height: 37px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profileOption, .calendarDay, .calendarControls button, .loginSubmit { transition: none; }
+}
