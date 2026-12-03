@@ -322,7 +322,7 @@ export default function Home() {
               ))}
             </div>
 
-            <ActiveRoleContent role={selectedRole} menu={activeMenu} />
+            <ActiveRoleContent role={selectedRole!} menu={activeMenu} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
