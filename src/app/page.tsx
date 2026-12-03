@@ -213,23 +213,8 @@ function AdminSettings() {
  <div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os controles são interativos no protótipo. A aplicação das regras depende da integração com o banco e autenticação.</span></div></div>;
 }
 
-function TeacherOverview() {
-  return <div className={styles.roleContent}>
-    <div className={styles.teacherWelcome}><div><span className={styles.eyebrow}>SUA ROTINA ESCOLAR</span><h2>Organize suas próximas atividades.</h2><p>Acompanhe suas reservas, consulte a disponibilidade dos ambientes e planeje suas aulas com antecedência.</p></div><span className={styles.teacherIllustration}><Icon name="calendar" size={38}/></span></div>
-    <div className={styles.teacherQuickGrid}>
-      <article><span><Icon name="calendar" size={19}/></span><small>RESERVAS FUTURAS</small><strong>—</strong><p>Agendamentos vinculados à sua conta</p></article>
-      <article><span><Icon name="clock" size={19}/></span><small>PRÓXIMO HORÁRIO</small><strong>—</strong><p>Espaço, data e horário da próxima reserva</p></article>
-      <article><span><Icon name="building" size={19}/></span><small>ESPAÇOS DISPONÍVEIS</small><strong>Consultar</strong><p>Confira a agenda antes de solicitar</p></article>
-    </div>
-    <div className={styles.teacherBottomGrid}>
-      <CalendarPanel/>
-      <section className={styles.panel}><span className={styles.eyebrow}>SUA AGENDA</span><h2>Atalhos</h2>
-        <div className={styles.teacherTask}><span className={styles.taskNumber}>01</span><div><strong>Solicitar uma reserva</strong><small>Escolha o espaço, a data, o horário e informe a finalidade.</small></div><Icon name="chevron" size={16}/></div>
-        <div className={styles.teacherTask}><span className={styles.taskNumber}>02</span><div><strong>Acompanhar minhas reservas</strong><small>Consulte o andamento, a confirmação ou o cancelamento.</small></div><Icon name="chevron" size={16}/></div>
-        <div className={styles.teacherTask}><span className={styles.taskNumber}>03</span><div><strong>Consultar disponibilidade</strong><small>Veja os horários livres e ocupados de cada espaço.</small></div><Icon name="chevron" size={16}/></div>
-      </section>
-    </div>
-  </div>;
+function TeacherOverview({setActiveMenu}:{setActiveMenu:(menu:string)=>void}) {
+ return <div className={styles.roleContent}><div className={styles.teacherWelcome}><div><span className={styles.eyebrow}>SUA ROTINA ESCOLAR</span><h2>Organize suas próximas atividades.</h2><p>Acompanhe suas reservas, consulte a disponibilidade dos ambientes e planeje suas aulas.</p></div><span className={styles.teacherIllustration}><Icon name="calendar" size={38}/></span></div><div className={styles.teacherQuickGrid}><article><span><Icon name="calendar" size={19}/></span><small>RESERVAS FUTURAS</small><strong>—</strong><p>Agendamentos da sua conta</p></article><article><span><Icon name="clock" size={19}/></span><small>PRÓXIMO HORÁRIO</small><strong>—</strong><p>Data, espaço e horário</p></article><article><span><Icon name="building" size={19}/></span><small>ESPAÇOS DISPONÍVEIS</small><strong>Consultar</strong><p>Confira a agenda</p></article></div><div className={styles.teacherBottomGrid}><CalendarPanel/><section className={styles.panel}><span className={styles.eyebrow}>SUA AGENDA</span><h2>Atalhos</h2><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Nova reserva")}><span className={styles.taskNumber}>01</span><span><strong>Solicitar uma reserva</strong><small>Escolha espaço, data e finalidade.</small></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Minhas reservas")}><span className={styles.taskNumber}>02</span><span><strong>Acompanhar minhas reservas</strong><small>Consulte suas solicitações.</small></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Disponibilidade")}><span className={styles.taskNumber}>03</span><span><strong>Consultar disponibilidade</strong><small>Veja os horários ocupados.</small></span><Icon name="chevron" size={16}/></button></section></div></div>;
 }
 
 function TeacherReservations({ title }: { title: string }) {
@@ -330,7 +315,7 @@ function ActiveRoleContent({ role, menu, setActiveMenu }: { role: RoleKey; menu:
     return <AdminSettings/>;
   }
   if (role === "teacher") {
-    if (menu === "Visão geral") return <TeacherOverview/>;
+    if (menu === "Visão geral") return <TeacherOverview setActiveMenu={setActiveMenu}/>;
     if (menu === "Disponibilidade") return <TeacherAvailability/>;
     return <TeacherReservations title={menu}/>;
   }
