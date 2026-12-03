@@ -324,7 +324,7 @@ export default function Home() {
         <aside className={styles.sidebar}>
           <div className={styles.brandButton}>
             <span className={styles.brandMark}>AF</span>
-            <span className={styles.brandText}><strong>Agenda Felício</strong><small>Plataforma escolar</small></span>
+            <span className={styles.brandText}><strong>Agenda Felício</strong></span>
           </div>
           <div className={styles.sidebarLabel}>ÁREA DE TRABALHO</div>
           <nav className={styles.navigation} aria-label="Navegação principal">
@@ -369,7 +369,7 @@ export default function Home() {
       <section className={styles.loginBrandPanel}>
         <div className={styles.loginBrand}>
           <span className={styles.brandMark}>AF</span>
-          <span><strong>Agenda Felício</strong><small>PLATAFORMA ESCOLAR</small></span>
+          <span><strong>Agenda Felício</strong></span>
         </div>
         <div className={styles.loginIntro}>
           <span className={styles.loginEyebrow}>BEM-VINDO À AGENDA FELÍCIO</span>
