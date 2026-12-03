@@ -219,7 +219,7 @@ function AdminSettings() {
  const [active,setActive]=useState<string|null>(null),[saved,setSaved]=useState(false);
  return <div className={styles.roleContent}><SectionTitle eyebrow="CONTROLE DA PLATAFORMA" title="Configurações" description="Abra cada área para ajustar as regras da escola."/>
  {!active?<div className={styles.settingsGrid}>{groups.map(item=><button type="button" className={styles.settingCard} key={item.title} onClick={()=>{setActive(item.title);setSaved(false);}}><span><Icon name={item.icon} size={20}/></span><div><strong>{item.title}</strong><p>{item.text}</p></div><Icon name="chevron" size={17}/></button>)}</div>:<section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>CONFIGURAÇÃO</span><h2>{active}</h2></div><button type="button" className={styles.secondaryAction} onClick={()=>setActive(null)}><Icon name="arrowLeft" size={15}/> Voltar</button></div>
- {active==="Dados da escola"&&<div className={styles.settingsForm}><label>Nome da instituição<input defaultValue="Escola Estadual Felício Pereira de Araújo"/></label><label>Nome da plataforma<input defaultValue="Agenda Felício"/></label></div>}
+ {active==="Dados da escola"&&<div className={styles.settingsForm}><label>Nome da instituição<input defaultValue="Escola Estadual Felício Pereira de Araújo"/></label><label>Nome da plataforma<input defaultValue="Kaavora"/></label></div>}
  {active==="Contas e permissões"&&<div className={styles.settingsForm}><label>Criação de contas<select defaultValue="Somente administrador"><option>Somente administrador</option></select></label><label>Perfis com acesso<select defaultValue="Professor e Bibliotecário"><option>Professor e Bibliotecário</option></select></label><label>Senha inicial<select defaultValue="Uso único com troca obrigatória"><option>Uso único com troca obrigatória</option></select></label></div>}
  {active==="Regras de agendamento"&&<div className={styles.settingsForm}><p>Grade de aulas da escola. Desmarque um período para impedir novas solicitações naquele horário.</p>{["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"].map(time=><label className={styles.checkSetting} key={time}><input type="checkbox" defaultChecked/> Permitir {time}</label>)}<small>Intervalos bloqueados: 09:30–09:50, 12:15–13:00 e 15:30–15:50.</small></div>}
  {active==="Funcionamento dos espaços"&&<div className={styles.settingsForm}><label>Abre às<input type="time" defaultValue="07:00"/></label><label>Encerra às<input type="time" defaultValue="17:30"/></label><label>Dias<select defaultValue="Segunda a sexta"><option>Segunda a sexta</option><option>Segunda a sábado</option></select></label></div>}
@@ -325,8 +325,8 @@ export default function Home() {
       <main className={styles.workspace}>
         <aside className={styles.sidebar}>
           <div className={styles.brandButton}>
-            <span className={styles.brandMark} role="img" aria-label="Brasão da Escola Estadual Felício Pereira de Araújo" />
-            <span className={styles.brandText}><strong>Agenda Felício</strong></span>
+            <span className={styles.brandMark} role="img" aria-label="Logo Kaavora" />
+            <span className={styles.brandText}><strong>Kaavora</strong></span>
           </div>
           <div className={styles.sidebarLabel}>ÁREA DE TRABALHO</div>
           <nav className={styles.navigation} aria-label="Navegação principal">
@@ -344,7 +344,7 @@ export default function Home() {
 
         <section className={styles.dashboard}>
           <header className={styles.topbar}>
-            <div className={styles.breadcrumb}>Agenda Felício <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
+            <div className={styles.breadcrumb}>Kaavora <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
               <span className={styles.demoPill}><span /> MODO DEMONSTRAÇÃO</span>
               <div className={styles.avatar}>{username.trim().charAt(0).toUpperCase()}</div>
@@ -354,12 +354,12 @@ export default function Home() {
           <div className={styles.dashboardContent}>
             <div className={styles.demoNotice}><Icon name="bell" size={17} /><span>Prévia visual com dados fictícios. Login, banco de dados e agendamentos reais ainda não estão conectados.</span></div>
             <div className={styles.dashboardHeading}>
-              <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>Olá, {username.trim()}!</h1><p>Este é o resumo da sua área na Agenda Felício.</p></div>
+              <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>Olá, {username.trim()}!</h1><p>Este é o resumo da sua área na Kaavora.</p></div>
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
             <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} />
-            <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo</footer>
+            <footer className={styles.dashboardFooter}>Kaavora · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
       </main>
@@ -370,11 +370,11 @@ export default function Home() {
     <main className={styles.loginPage}>
       <section className={styles.loginBrandPanel}>
         <div className={styles.loginBrand}>
-          <span className={styles.brandMark} role="img" aria-label="Brasão da Escola Estadual Felício Pereira de Araújo" />
-          <span><strong>Agenda Felício</strong></span>
+          <span className={styles.brandMark} role="img" aria-label="Logo Kaavora" />
+          <span><strong>Kaavora</strong></span>
         </div>
         <div className={styles.loginIntro}>
-          <span className={styles.loginEyebrow}>BEM-VINDO À AGENDA FELÍCIO</span>
+          <span className={styles.loginEyebrow}>BEM-VINDO À KAAVORA</span>
           <h1>Organização escolar em um só lugar.</h1>
           <p>Escolha seu perfil para acessar as ferramentas da escola.</p>
         </div>
@@ -409,7 +409,7 @@ export default function Home() {
           <div className={styles.loginHint}><Icon name="info" size={16} /><span>Esta etapa é apenas uma demonstração visual. Qualquer usuário e senha preenchidos permitem visualizar o painel; a autenticação real será implementada depois.</span></div>
           {selectedRole && <button className={styles.changeProfile} type="button" onClick={() => setSelectedRole(null)}>Limpar perfil selecionado</button>}
         </div>
-        <div className={styles.loginCopyright}>Agenda Felício <span>·</span> Projeto em desenvolvimento</div>
+        <div className={styles.loginCopyright}>Kaavora <span>·</span> Projeto em desenvolvimento</div>
       </section>
     </main>
   );
