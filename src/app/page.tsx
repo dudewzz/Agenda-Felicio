@@ -159,35 +159,12 @@ function SectionTitle({ eyebrow, title, description, action }: { eyebrow: string
   return <div className={styles.sectionTitle}><div><span className={styles.eyebrow}>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>{action && <button className={styles.primaryAction} type="button"><Icon name="plus" size={16}/>{action}</button>}</div>;
 }
 
-function AdminOverview() {
-  const bars = [38, 54, 46, 72, 61, 88, 68];
-  return <div className={styles.roleContent}>
-    <div className={styles.adminStats}>
-      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>128</strong><span>Exemplo ilustrativo</span></article>
-      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>46</strong><span>Exemplo ilustrativo</span></article>
-      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>08</strong><span>Exemplo ilustrativo</span></article>
-      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>32</strong><span>Exemplo ilustrativo</span></article>
-    </div>
-    <div className={styles.adminAnalytics}>
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>MOVIMENTAÇÃO DA PLATAFORMA</span><h2>Acessos ao longo da semana</h2></div><span className={styles.chartBadge}>Demonstração</span></div>
-        <div className={styles.chartSummary}><strong>342</strong><span>acessos ilustrativos nesta semana</span></div>
-        <div className={styles.barChart} role="img" aria-label="Gráfico demonstrativo de acessos de segunda a domingo">{bars.map((height, index) => <div className={styles.barColumn} key={index}><div className={styles.barTrack}><i style={{height: height + "%"}}/></div><span>{["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][index]}</span></div>)}</div>
-        <p className={styles.chartFootnote}>Os valores são fictícios e serão substituídos por métricas reais quando a plataforma registrar acessos.</p>
-      </section>
-      <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div>        <ul className={styles.activityList}>
-          <li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li>
-          <li><span className={`${styles.activityDot} ${styles.mint}`}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li>
-          <li><span className={`${styles.activityDot} ${styles.violet}`}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li>
-        </ul>
-      </section>
-    </div>
-    <div className={styles.adminBottomGrid}>
-      <section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}><div><span>Professores</span><strong>74</strong><i><b style={{width:"58%"}}/></i></div><div><span>Alunos</span><strong>48</strong><i><b style={{width:"38%"}}/></i></div><div><span>Bibliotecários</span><strong>06</strong><i><b style={{width:"18%"}}/></i></div></div><small className={styles.demoCaption}>Números ilustrativos para apresentação do layout.</small></section>
-      <section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Pontos para acompanhar</h2><div className={styles.attentionItem}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>Consulte conflitos e próximos horários.</small></span><Icon name="chevron" size={15}/></div><div className={styles.attentionItem}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>Acompanhe devoluções pendentes.</small></span><Icon name="chevron" size={15}/></div></section>
-    </div>
-  </div>;
+function AdminOverview({ setActiveMenu }: { setActiveMenu:(menu:string)=>void }) {
+ const bars=[38,54,46,72,61,88,68];
+ return <div className={styles.roleContent}><div className={styles.adminStats}>
+ <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>128</strong><span>Exemplo ilustrativo</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>46</strong><span>Exemplo ilustrativo</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>08</strong><span>Exemplo ilustrativo</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>32</strong><span>Exemplo ilustrativo</span></article></div>
+ <div className={styles.adminAnalytics}><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>MOVIMENTAÇÃO DA PLATAFORMA</span><h2>Acessos ao longo da semana</h2></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.chartSummary}><strong>342</strong><span>acessos ilustrativos nesta semana</span></div><div className={styles.barChart} role="img" aria-label="Gráfico demonstrativo de acessos de segunda a domingo">{bars.map((height,index)=><div className={styles.barColumn} key={index}><div className={styles.barTrack}><i style={{height:height+"%"}}/></div><span>{["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][index]}</span></div>)}</div><p className={styles.chartFootnote}>Os valores são fictícios e serão substituídos por métricas reais quando a plataforma registrar acessos.</p></section><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div><ul className={styles.activityList}><li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li><li><span className={styles.activityDot}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li><li><span className={styles.activityDot}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li></ul></section></div>
+ <div className={styles.adminBottomGrid}><section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}><div><span>Professores</span><strong>74</strong><i><b style={{width:"58%"}}/></i></div><div><span>Alunos</span><strong>48</strong><i><b style={{width:"38%"}}/></i></div><div><span>Bibliotecários</span><strong>06</strong><i><b style={{width:"18%"}}/></i></div></div><small className={styles.demoCaption}>Números ilustrativos para apresentação do layout.</small></section><section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Pontos para acompanhar</h2><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Reservas")}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>Abrir a gestão de reservas.</small></span><Icon name="chevron" size={15}/></button><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Biblioteca")}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>Abrir o acompanhamento da biblioteca.</small></span><Icon name="chevron" size={15}/></button></section></div></div>;
 }
 
 function AdminUsers() {
@@ -340,9 +317,9 @@ function LibrarianSection({ title }: { title: string }) {
   </div>;
 }
 
-function ActiveRoleContent({ role, menu }: { role: RoleKey; menu: string }) {
+function ActiveRoleContent({ role, menu, setActiveMenu }: { role: RoleKey; menu: string; setActiveMenu:(menu:string)=>void }) {
   if (role === "admin") {
-    if (menu === "Visão geral") return <AdminOverview/>;
+    if (menu === "Visão geral") return <AdminOverview setActiveMenu={setActiveMenu}/>;
     if (menu === "Usuários") return <AdminUsers/>;
     if (menu === "Turmas") return <AdminClasses/>;
     if (menu === "Espaços") return <AdminSpaces/>;
@@ -420,7 +397,7 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <ActiveRoleContent role={selectedRole!} menu={activeMenu} />
+            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
