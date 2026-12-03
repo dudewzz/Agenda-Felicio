@@ -1446,3 +1446,33 @@
 .gradeGrid span { color:#8d9ab1; font-size:8px; }
 @media(max-width:800px) { .libraryOverviewGrid { grid-template-columns:1fr; } .teacherReminderGrid { grid-template-columns:1fr; } }
 @media(max-width:560px) { .libraryWorkflow { grid-template-columns:1fr; } .gradeGrid { grid-template-columns:1fr; } }
+
+
+/* Ajustes de conteúdo e hierarquia dos painéis */
+.availabilityList { display:grid; gap:10px; margin-top:15px; }
+.availabilityCard { display:grid; grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr); gap:15px; padding:15px; border:1px solid #e1e9f5; border-radius:12px; background:#fbfdff; }
+.availabilityTime { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.availabilityTime strong { color:#243e70; font-size:12px; }
+.availabilityDetails { display:flex; flex-direction:column; gap:5px; }
+.availabilityDetails strong { color:#304b7c; font-size:11px; }
+.availabilityDetails span { color:#53698c; font-size:10px; font-weight:700; }
+.availabilityDetails small { color:#8794ad; font-size:9px; line-height:1.5; }
+.statusFree { display:inline-flex; padding:5px 8px; border-radius:20px; color:#16846e; background:#eaf7f2; font-size:8px; font-weight:800; }
+.studentProfile { display:grid; grid-template-columns:1.2fr 1fr .7fr; gap:12px; }
+.studentProfile > div { display:flex; flex-direction:column; gap:7px; padding:16px; border:1px solid #dce5f8; border-radius:13px; background:#fff; }
+.studentProfile small { color:#8794ad; font-size:8px; font-weight:800; letter-spacing:.5px; }
+.studentProfile strong { color:#294475; font-size:11px; }
+.tableAction,.secondaryAction { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:31px; padding:0 10px; border:1px solid #cfe0f4; border-radius:8px; color:#1765a9; background:#f4f9ff; font-size:9px; font-weight:800; transition:background .18s,border-color .18s,transform .18s; }
+.tableAction:hover,.secondaryAction:hover { transform:translateY(-1px); border-color:#9ec5e9; background:#eaf4ff; }
+.secondaryAction { min-height:38px; padding:0 13px; }
+.gradeManagement { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.gradeManagementList { display:grid; gap:0; }
+.gradeManagementList > div { display:grid; grid-template-columns:95px 1fr; gap:5px 12px; padding:13px 0; border-top:1px solid #edf1f8; }
+.gradeManagementList strong { grid-row:span 2; align-self:center; color:#294475; font-size:11px; }
+.gradeManagementList span { color:#607394; font-size:9px; }
+.gradeManagementList small { color:#9aa5ba; font-size:8px; }
+@media(max-width:700px) {
+  .availabilityCard { grid-template-columns:1fr; gap:10px; }
+  .availabilityTime { flex-direction:row; align-items:center; justify-content:space-between; }
+  .studentProfile,.gradeManagement { grid-template-columns:1fr; }
+}
