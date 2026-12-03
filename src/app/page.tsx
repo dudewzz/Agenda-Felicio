@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import styles from "./page.module.css";
 
 type RoleKey = "admin" | "librarian" | "teacher";
