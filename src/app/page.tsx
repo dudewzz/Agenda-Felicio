@@ -319,7 +319,7 @@ export default function Home() {
       <main className={styles.workspace}>
         <aside className={styles.sidebar}>
           <div className={styles.brandButton}>
-            <span className={styles.brandMark}>AF</span>
+            <span className={styles.brandMark} role="img" aria-label="Brasão da Escola Estadual Felício Pereira de Araújo" />
             <span className={styles.brandText}><strong>Agenda Felício</strong></span>
           </div>
           <div className={styles.sidebarLabel}>ÁREA DE TRABALHO</div>
@@ -364,7 +364,7 @@ export default function Home() {
     <main className={styles.loginPage}>
       <section className={styles.loginBrandPanel}>
         <div className={styles.loginBrand}>
-          <span className={styles.brandMark}>AF</span>
+          <span className={styles.brandMark} role="img" aria-label="Brasão da Escola Estadual Felício Pereira de Araújo" />
           <span><strong>Agenda Felício</strong></span>
         </div>
         <div className={styles.loginIntro}>
