@@ -1479,12 +1479,12 @@
 
 
 /* Interações do protótipo: formulários, filtros e listas */
-.loginBrandPanel { background: radial-gradient(circle at 12% 82%,rgba(255,255,255,.14),transparent 19rem),linear-gradient(150deg,#245b9b 0%,#17477f 58%,#10345f 100%); }
-.loginBrand .brandMark { color:#17477f; }
-.loginFormIcon { color:#245b9b; background:#eaf2fc; }
-.loginForm input:focus { border-color:#245b9b; box-shadow:0 0 0 3px rgba(36,91,155,.12); }
-.loginSubmit { background:linear-gradient(100deg,#17477f,#2c6eb3); }
-.profileOption:nth-child(2) .profileIcon { color:#245b9b; background:#eaf2fc; }
+.loginBrandPanel { background: radial-gradient(circle at 12% 82%,rgba(255,255,255,.14),transparent 19rem),linear-gradient(150deg,#303080 0%,#202060 58%,#151542 100%); }
+.loginBrand .brandMark { color:#202060; }
+.loginFormIcon { color:#303080; background:#eaf2fc; }
+.loginForm input:focus { border-color:#303080; box-shadow:0 0 0 3px rgba(36,91,155,.12); }
+.loginSubmit { background:linear-gradient(100deg,#202060,#414195); }
+.profileOption:nth-child(2) .profileIcon { color:#303080; background:#eaf2fc; }
 .settingsGrid button.settingCard { width:100%; font:inherit; text-align:left; cursor:pointer; }
 .sectionActionRow { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 15px; }
 .inlineEditor { display:grid; gap:13px; padding:18px; margin:14px 0; border:1px solid #dce6f5; border-radius:14px; background:#f9fbff; }
@@ -1497,7 +1497,7 @@
 .generatedKey > div { display:grid; gap:4px; }
 .generatedKey strong { color:#234779; font-size:11px; }
 .generatedKey small { color:#7184a4; font-size:9px; }
-.generatedKey code { padding:7px 10px; border-radius:7px; color:#17477f; background:#fff; font-weight:800; letter-spacing:1px; }
+.generatedKey code { padding:7px 10px; border-radius:7px; color:#202060; background:#fff; font-weight:800; letter-spacing:1px; }
 .gradeYearButton,.classChipButton { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 12px; border:0; border-top:1px solid #edf1f8; color:#304c7a; background:transparent; text-align:left; cursor:pointer; }
 .gradeYearButton:hover,.classChipButton:hover { background:#f1f6ff; }
 .gradeYearButton strong,.classChipButton strong { font-size:11px; }
@@ -1506,7 +1506,7 @@
 .classChipButton { border:1px solid #e1e9f5; border-radius:10px; background:#fbfdff; }
 .studentList { display:grid; gap:8px; margin-top:12px; }
 .studentList > div { display:flex; align-items:center; gap:12px; padding:11px; border:1px solid #e7edf7; border-radius:9px; color:#344d77; font-size:11px; }
-.studentList > div span { width:24px; height:24px; display:grid; place-items:center; border-radius:8px; color:#245b9b; background:#eaf2fc; font-size:9px; }
+.studentList > div span { width:24px; height:24px; display:grid; place-items:center; border-radius:8px; color:#303080; background:#eaf2fc; font-size:9px; }
 .dangerAction { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 12px; border:1px solid #f0caca; border-radius:9px; color:#a43d46; background:#fff6f6; font-size:10px; font-weight:800; cursor:pointer; }
 .removeSpaceRow,.overdueRow { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid #edf1f8; color:#354e78; font-size:11px; }
 .settingsForm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; padding:16px 0; }
@@ -1522,14 +1522,19 @@
 .slotPicker legend { padding:0 5px; color:#3b5278; font-size:11px; font-weight:800; }
 .slotGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .slotGrid label { display:flex; align-items:center; gap:6px; padding:9px 7px; border:1px solid #e1e9f5; border-radius:8px; color:#5b6e8e; background:#fff; font-size:9px; cursor:pointer; }
-.slotGrid label.slotSelected { border-color:#78a5d6; color:#17477f; background:#edf5ff; }
+.slotGrid label.slotSelected { border-color:#78a5d6; color:#202060; background:#edf5ff; }
 .slotGrid input { width:13px; min-height:13px; height:13px; }
 .slotPicker > small { display:block; margin-top:10px; color:#8794aa; font-size:9px; }
 .gradeTabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:13px; }
 .gradeTab,.gradeTabActive { padding:10px 13px; border:1px solid #dce6f5; border-radius:9px; color:#647796; background:#fff; font-size:10px; font-weight:800; cursor:pointer; }
-.gradeTabActive { border-color:#9ab9df; color:#17477f; background:#edf5ff; }
+.gradeTabActive { border-color:#9ab9df; color:#202060; background:#edf5ff; }
 .overdueRow small { display:block; margin-top:5px; color:#8996aa; font-size:9px; }
 @media(max-width:700px) { .settingsForm { grid-template-columns:1fr; } .slotGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .overdueRow { align-items:flex-start; } }
 
 .attentionItem { width:100%; border:0; background:transparent; text-align:left; cursor:pointer; font:inherit; }
 .attentionItem:hover { background:#f6f9ff; }
+
+/* Identidade institucional */
+.brandMark, .loginBrand .brandMark { background: #fff url('/logo-escola.svg') center / contain no-repeat; flex-shrink: 0; border-radius: 8px; }
+.loginBrandPanel { background: radial-gradient(circle at 12% 82%,rgba(255,255,255,.12),transparent 19rem),linear-gradient(150deg,#303080,#202060 58%,#151542); }
+.loginSubmit { background: linear-gradient(100deg,#202060,#414195); }
