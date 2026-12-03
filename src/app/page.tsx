@@ -94,6 +94,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
     chevron: <path d="m9 18 6-6-6-6" />,
     arrowLeft: <path d="m15 18-6-6 6-6" />,
     lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
     sparkle: <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></>,
   };
   return <svg {...common}>{paths[name] ?? paths.grid}</svg>;
@@ -157,6 +158,7 @@ export default function Home() {
   const [activeMenu, setActiveMenu] = useState("Visão geral");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [isDemoLoggedIn, setIsDemoLoggedIn] = useState(false);
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
 
@@ -164,15 +166,17 @@ export default function Home() {
     event.preventDefault();
     if (!selectedRole || !username.trim() || !password.trim()) return;
     setActiveMenu("Visão geral");
+    setIsDemoLoggedIn(true);
   }
 
   function logout() {
+    setIsDemoLoggedIn(false);
     setSelectedRole(null);
     setUsername("");
     setPassword("");
   }
 
-  if (currentRole && activeItem && username.trim() && password.trim() && activeMenu !== "__login__") {
+  if (currentRole && activeItem && isDemoLoggedIn) {
     return (
       <main className={styles.workspace}>
         <aside className={styles.sidebar}>
