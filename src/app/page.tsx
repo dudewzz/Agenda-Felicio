@@ -102,15 +102,29 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 }
 
 const demoBookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
+type BookingStatus = "Pendente" | "Confirmada" | "Recusada" | "Cancelada" | "Utilizada" | "Não utilizada";
+type Booking = {id:string; date:string; time:string; space:string; teacher:string; purpose:string; status:BookingStatus};
+const initialBookings:Booking[]=demoBookings.map((item,index)=>({...item,id:"demo-"+index,status:"Confirmada"}));
+const schoolSpaces=["Sala de informática","Sala de vídeo","Laboratório de ciências","Biblioteca"];
+const schoolSlots=["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"];
+const blocksSlot=(b:Booking)=>b.status==="Pendente"||b.status==="Confirmada"||b.status==="Utilizada"||b.status==="Não utilizada";
+const todayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+const displayDate=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("pt-BR");
+const sameTeacher=(a:string,b:string)=>a.trim().toLocaleLowerCase("pt-BR")===b.trim().toLocaleLowerCase("pt-BR");
+type ReservationProps={bookings:Booking[]; username:string; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus)=>void};
+function BookingTable({items,onStatus,admin=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus)=>void;admin?:boolean}) {
+ return <div className={styles.panel}><div className={styles.tableHeading}><strong>{admin?"Solicitações e reservas":"Minhas reservas"}</strong><span className={styles.filterChip}>{items.length} registros</span></div>{items.length===0?<div className={styles.emptyState}><h3>Nenhuma reserva registrada</h3></div>:<div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ESPAÇO / FINALIDADE</th>{admin&&<th>PROFESSOR</th>}<th>DATA</th><th>HORÁRIO</th><th>SITUAÇÃO</th><th>AÇÕES</th></tr></thead><tbody>{[...items].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(b=><tr key={b.id}><td><strong>{b.space}</strong><small>{b.purpose}</small></td>{admin&&<td>{b.teacher}</td>}<td>{displayDate(b.date)}</td><td>{b.time}</td><td><span className={b.status==="Confirmada"||b.status==="Utilizada"?styles.statusActive:styles.statusPending}>{b.status}</span></td><td><div className={styles.editorActions}>{admin&&b.status==="Pendente"&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Confirmada")}>Aprovar</button><button className={styles.dangerAction} onClick={()=>onStatus(b.id,"Recusada")}>Recusar</button></>}{(b.status==="Pendente"||b.status==="Confirmada")&&b.date>=todayKey()&&<button className={styles.secondaryAction} onClick={()=>{if(window.confirm("Cancelar esta reserva?"))onStatus(b.id,"Cancelada");}}>Cancelar</button>}{b.status==="Confirmada"&&b.date<todayKey()&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Utilizada")}>Utilizada</button><button className={styles.secondaryAction} onClick={()=>onStatus(b.id,"Não utilizada")}>Não utilizada</button></>}</div></td></tr>)}</tbody></table></div>}</div>;
+}
+
 function calendarDate(year:number,month:number,day:number) { return [year,String(month+1).padStart(2,"0"),String(day).padStart(2,"0")].join("-"); }
 
-function CalendarPanel({space="Todos os espaços",onDateChange,initialDate}:{space?:string;onDateChange?:(date:string)=>void;initialDate?:string} = {}) {
+function CalendarPanel({space="Todos os espaços",onDateChange,initialDate,allBookings=initialBookings}:{space?:string;onDateChange?:(date:string)=>void;initialDate?:string;allBookings?:Booking[]} = {}) {
   const [month, setMonth] = useState(() => { const d=initialDate?new Date(initialDate+"T12:00:00"):new Date();return new Date(d.getFullYear(),d.getMonth(),1); });
   const [selectedDay, setSelectedDay] = useState(() => initialDate?new Date(initialDate+"T12:00:00").getDate():new Date().getDate());
   const monthLabel = month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const bookings=demoBookings.filter(item=>space==="Todos os espaços"||item.space===space);
+  const bookings=allBookings.filter(item=>blocksSlot(item)&&(space==="Todos os espaços"||item.space===space));
   const occupiedDays=bookings.filter(item=>item.date.startsWith(calendarDate(month.getFullYear(),month.getMonth(),1).slice(0,7)+"-")).map(item=>Number(item.date.slice(-2)));
   const cells = [...Array(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
   const selectedDate = new Date(month.getFullYear(), month.getMonth(), selectedDay);
@@ -157,7 +171,7 @@ function CalendarPanel({space="Todos os espaços",onDateChange,initialDate}:{spa
         <div><span className={styles.eyebrow}>DATA SELECIONADA</span><strong>{formattedSelectedDate}</strong></div>
         
       </div>
-      {selectedBookings.length>0&&<div className={styles.availabilityList}>{selectedBookings.map(item=><article className={styles.availabilityCard} key={item.date+item.time+item.space}><div className={styles.availabilityTime}><strong>{item.time}</strong></div><div className={styles.availabilityDetails}><strong>{item.teacher}</strong><span>{item.space}</span><small>{item.purpose}</small></div></article>)}</div>}
+      {selectedBookings.length>0&&<div className={styles.availabilityList}>{selectedBookings.map(item=><article className={styles.availabilityCard} key={item.date+item.time+item.space}><div className={styles.availabilityTime}><strong>{item.time}</strong></div><div className={styles.availabilityDetails}><strong>{item.teacher}</strong><span>{item.space}</span><small>{item.purpose} · {item.status}</small></div></article>)}</div>}
     </section>
   );
 }
@@ -206,8 +220,10 @@ function AdminSpaces() {
  return <div className={styles.roleContent}><SectionTitle eyebrow="ESTRUTURA ESCOLAR" title="Espaços" description="Ambientes disponíveis para reserva."/><div className={styles.sectionActionRow}><button className={styles.primaryAction} type="button" onClick={()=>{setAdding(v=>!v);setRemoving(false);}}><Icon name="plus" size={15}/> Adicionar espaço</button><button className={styles.dangerAction} type="button" onClick={()=>{setRemoving(v=>!v);setAdding(false);}}><Icon name="minus" size={15}/> Remover espaço</button></div>{adding&&<form className={styles.inlineEditor} onSubmit={add}><h3>Adicionar espaço</h3><label>Nome<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Ex.: Sala de leitura"/></label><div className={styles.formTwoColumns}><label>Tipo<select value={type} onChange={e=>setType(e.target.value)}><option>Sala de aula</option><option>Tecnologia</option><option>Multimídia</option><option>Ciências</option><option>Leitura</option><option>Outro</option></select></label><label>Capacidade<input value={capacity} onChange={e=>setCapacity(e.target.value)} placeholder="Ex.: 30 pessoas"/></label></div><div className={styles.editorActions}><button type="button" className={styles.secondaryAction} onClick={()=>setAdding(false)}>Cancelar</button><button className={styles.primaryAction}>Salvar espaço</button></div></form>}{removing&&<div className={styles.inlineEditor}><h3>Remover espaço</h3><p>Selecione o ambiente que não existe mais na escola.</p>{spaces.map(space=><div className={styles.removeSpaceRow} key={space.name}><strong>{space.name}</strong><button type="button" className={styles.dangerAction} onClick={()=>setSpaces(old=>old.filter(item=>item.name!==space.name))}>Remover</button></div>)}</div>}<div className={styles.spaceGrid}>{spaces.map(space=><article className={styles.spaceCard} key={space.name}><span className={styles.spaceIcon}><Icon name="building" size={22}/></span><span className={styles.statusActive}>Ativo</span><h3>{space.name}</h3><p>{space.type} · {space.capacity}</p></article>)}</div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Alterações locais, sem gravação no banco.</span></div></div>;
 }
 
-function AdminReservations() {
- return <div className={styles.roleContent}><SectionTitle eyebrow="AGENDA ESCOLAR" title="Reservas" description="Agenda de reservas da escola."/><div className={styles.reservationSummary}><div><small>HOJE</small><strong>04</strong><span>reservas</span></div><div><small>PRÓXIMOS 7 DIAS</small><strong>18</strong><span>reservas</span></div><div><small>ESPAÇOS UTILIZADOS</small><strong>03</strong><span>ambientes</span></div></div><div className={styles.panel}><div className={styles.tableHeading}><div><strong>Agendamentos recentes</strong></div><span className={styles.chartBadge}>Dados de teste</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ESPAÇO</th><th>RESPONSÁVEL</th><th>DATA</th><th>HORÁRIO</th><th>SITUAÇÃO</th></tr></thead><tbody><tr><td><strong>Sala de vídeo</strong></td><td>Maria Oliveira</td><td>04/12/2026</td><td>08:00–08:50</td><td><span className={styles.statusActive}>Confirmada</span></td></tr><tr><td><strong>Sala de informática</strong></td><td>João Pereira</td><td>04/12/2026</td><td>10:40–11:30</td><td><span className={styles.statusPending}>Pendente</span></td></tr><tr><td><strong>Laboratório de ciências</strong></td><td>Ana Costa</td><td>05/12/2026</td><td>13:00–13:50</td><td><span className={styles.statusActive}>Confirmada</span></td></tr></tbody></table></div></div></div>;
+function AdminReservations({bookings,onStatus}:ReservationProps) {
+ const today=todayKey();const [filter,setFilter]=useState("Todas");
+ const active=bookings.filter(blocksSlot);const next=new Date(today+"T12:00:00");next.setDate(next.getDate()+7);const until=calendarDate(next.getFullYear(),next.getMonth(),next.getDate());
+ return <div className={styles.roleContent}><SectionTitle eyebrow="AGENDA ESCOLAR" title="Reservas" description="Gerencie as solicitações de professores."/><div className={styles.reservationSummary}><div><small>PENDENTES</small><strong>{bookings.filter(b=>b.status==="Pendente").length}</strong></div><div><small>PRÓXIMOS 7 DIAS</small><strong>{active.filter(b=>b.date>=today&&b.date<until).length}</strong></div><div><small>ESPAÇOS RESERVADOS HOJE</small><strong>{new Set(active.filter(b=>b.date===today).map(b=>b.space)).size}</strong></div></div><div className={styles.inlineEditor}><label>Situação<select value={filter} onChange={e=>setFilter(e.target.value)}>{["Todas","Pendente","Confirmada","Recusada","Cancelada","Utilizada","Não utilizada"].map(x=><option key={x}>{x}</option>)}</select></label></div><BookingTable items={bookings.filter(b=>filter==="Todas"||b.status===filter)} onStatus={onStatus} admin/></div>;
 }
 
 function AdminLibrary() {
@@ -231,21 +247,22 @@ function AdminSettings() {
  <div className={styles.infoStrip}><Icon name="info" size={18}/><span>Configurações de teste, sem efeito nas permissões reais.</span></div></div>;
 }
 
-function TeacherOverview({setActiveMenu}:{setActiveMenu:(menu:string)=>void}) {
- return <div className={styles.roleContent}><div className={styles.teacherWelcome}><div><span className={styles.eyebrow}>SUA ROTINA ESCOLAR</span><h2>Agenda de aulas</h2></div><span className={styles.teacherIllustration}><Icon name="calendar" size={38}/></span></div><div className={styles.teacherQuickGrid}><article><span><Icon name="calendar" size={19}/></span><small>RESERVAS FUTURAS</small><strong>—</strong></article><article><span><Icon name="clock" size={19}/></span><small>PRÓXIMO HORÁRIO</small><strong>—</strong></article><article><span><Icon name="building" size={19}/></span><small>ESPAÇOS DISPONÍVEIS</small><strong>Consultar</strong></article></div><div className={styles.teacherBottomGrid}><CalendarPanel/><section className={styles.panel}><span className={styles.eyebrow}>SUA AGENDA</span><h2>Atalhos</h2><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Nova reserva")}><span className={styles.taskNumber}>01</span><span><strong>Nova reserva</strong></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Minhas reservas")}><span className={styles.taskNumber}>02</span><span><strong>Minhas reservas</strong></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Disponibilidade")}><span className={styles.taskNumber}>03</span><span><strong>Consultar disponibilidade</strong></span><Icon name="chevron" size={16}/></button></section></div></div>;
+function TeacherOverview({setActiveMenu,bookings,username}:ReservationProps & {setActiveMenu:(menu:string)=>void}) {
+ const [date,setDate]=useState(todayKey);const mine=bookings.filter(b=>sameTeacher(b.teacher,username)&&blocksSlot(b)&&b.date>=todayKey()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));const free=schoolSpaces.filter(space=>schoolSlots.some(time=>!bookings.some(b=>blocksSlot(b)&&b.date===date&&b.space===space&&b.time===time))).length;
+ return <div className={styles.roleContent}><div className={styles.teacherWelcome}><div><span className={styles.eyebrow}>SUA ROTINA ESCOLAR</span><h2>Agenda de aulas</h2></div><span className={styles.teacherIllustration}><Icon name="calendar" size={38}/></span></div><div className={styles.teacherQuickGrid}><article><span><Icon name="calendar" size={19}/></span><small>RESERVAS FUTURAS</small><strong>{mine.length}</strong></article><article><span><Icon name="clock" size={19}/></span><small>PRÓXIMO HORÁRIO</small><strong>{mine[0]?.time||"—"}</strong>{mine[0]&&<p>{displayDate(mine[0].date)} · {mine[0].space}</p>}</article><article><span><Icon name="building" size={19}/></span><small>ESPAÇOS DISPONÍVEIS</small><strong>{free}/{schoolSpaces.length}</strong><p>Com horário livre em {displayDate(date)}</p><button type="button" className={styles.tableAction} onClick={()=>setActiveMenu("Disponibilidade")}>Ver agenda</button></article></div><div className={styles.teacherBottomGrid}><CalendarPanel allBookings={bookings} initialDate={date} onDateChange={setDate}/><section className={styles.panel}><span className={styles.eyebrow}>SUA AGENDA</span><h2>Atalhos</h2><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Nova reserva")}><span className={styles.taskNumber}>01</span><span><strong>Nova reserva</strong></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Minhas reservas")}><span className={styles.taskNumber}>02</span><span><strong>Minhas reservas</strong></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Disponibilidade")}><span className={styles.taskNumber}>03</span><span><strong>Consultar disponibilidade</strong></span><Icon name="chevron" size={16}/></button></section></div></div>;
 }
 
-function TeacherReservations({title}:{title:string}) {
- const slots=["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"];
- const [space,setSpace]=useState(""),[date,setDate]=useState(""),[turn,setTurn]=useState("Matutino"),[times,setTimes]=useState<string[]>([]),[purpose,setPurpose]=useState(""),[sent,setSent]=useState(false);
- function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(space&&date&&times.length&&purpose.trim())setSent(true);}
- return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO DE ESPAÇOS" title={title} description={title==="Nova reserva"?"Informe espaço, data, períodos e finalidade.":"Consulte seus agendamentos e acompanhe as solicitações."}/>
- {title==="Nova reserva"?<div className={styles.bookingForm}><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Selecione os períodos de aula.</span></div><form onSubmit={submit}><label>Espaço escolar<select value={space} onChange={e=>setSpace(e.target.value)} required><option value="">Selecione um espaço</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)} min={new Date().toISOString().slice(0,10)} required/></label><label>Turno<select value={turn} onChange={e=>{setTurn(e.target.value);setTimes([]);}}><option>Matutino</option><option>Vespertino</option></select></label></div><fieldset className={styles.slotPicker}><legend>Selecione os horários</legend><div className={styles.slotGrid}>{slots.filter(slot=>turn==="Matutino"?["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15"].includes(slot):["13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"].includes(slot)).map(slot=><label className={times.includes(slot)?styles.slotSelected:""} key={slot}><input type="checkbox" checked={times.includes(slot)} onChange={e=>setTimes(old=>e.target.checked?[...old,slot]:old.filter(x=>x!==slot))}/>{slot}</label>)}</div><small>Recreios: 09:30–09:50 e 15:30–15:50. Almoço: 12:15–13:00.</small></fieldset><label>Finalidade<textarea rows={3} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="Informe atividade, disciplina e turma." required/></label><button className={styles.primaryAction} type="submit"><Icon name="calendar" size={16}/> Enviar solicitação</button></form>{sent&&<div className={styles.generatedKey}><strong>Solicitação simulada</strong><small>{space} · {new Date(date+"T12:00:00").toLocaleDateString("pt-BR")} · {times.join(", ")} · {purpose}</small></div>}</div>:<div className={styles.panel}><div className={styles.tableHeading}><div><strong>{title}</strong></div></div><div className={styles.emptyState}><span className={styles.emptyIcon}><Icon name="calendar" size={26}/></span><h3>Nenhuma reserva registrada</h3><p>Envio real ainda indisponível.</p></div></div>}</div>;
+function TeacherReservations({title,bookings,username,onCreate,onStatus,setActiveMenu}:ReservationProps & {title:string;setActiveMenu:(menu:string)=>void}) {
+ const [space,setSpace]=useState(""),[date,setDate]=useState(""),[turn,setTurn]=useState("Matutino"),[times,setTimes]=useState<string[]>([]),[purpose,setPurpose]=useState(""),[error,setError]=useState("");
+ const occupied=(slot:string)=>bookings.some(b=>blocksSlot(b)&&b.date===date&&b.time===slot&&(b.space===space||sameTeacher(b.teacher,username)));
+ function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!space||!date||date<todayKey()||!times.length||!purpose.trim()){setError("Preencha todos os campos e selecione horários válidos.");return;}if(times.some(occupied)){setError("Um dos horários já está reservado.");return;}const id=crypto.randomUUID();const items:Booking[]=times.map((time,index)=>({id:id+"-"+index,date,time,space,teacher:username.trim(),purpose:purpose.trim(),status:"Pendente"}));if(!onCreate(items)){setError("Horário indisponível. Confira a agenda.");return;}setError("");setTimes([]);setPurpose("");setActiveMenu("Minhas reservas");}
+ return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO DE ESPAÇOS" title={title} description={title==="Nova reserva"?"Informe espaço, data, períodos e finalidade.":"Acompanhe a situação das suas solicitações."}/>
+ {title==="Nova reserva"?<div className={styles.bookingForm}><form onSubmit={submit}><label>Espaço escolar<select value={space} onChange={e=>{setSpace(e.target.value);setTimes([]);}} required><option value="">Selecione um espaço</option>{schoolSpaces.map(x=><option key={x}>{x}</option>)}</select></label><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>{setDate(e.target.value);setTimes([]);}} min={todayKey()} required/></label><label>Turno<select value={turn} onChange={e=>{setTurn(e.target.value);setTimes([]);}}><option>Matutino</option><option>Vespertino</option></select></label></div><fieldset className={styles.slotPicker}><legend>Horários</legend><div className={styles.slotGrid}>{schoolSlots.filter((_,index)=>turn==="Matutino"?index<6:index>=6).map(slot=><label className={times.includes(slot)?styles.slotSelected:""} key={slot}><input type="checkbox" disabled={!space||!date||occupied(slot)} checked={times.includes(slot)} onChange={e=>setTimes(old=>e.target.checked?[...old,slot]:old.filter(x=>x!==slot))}/>{slot}{occupied(slot)?" · Ocupado":""}</label>)}</div><small>Recreios: 09:30–09:50 e 15:30–15:50. Almoço: 12:15–13:00.</small></fieldset><label>Finalidade<textarea rows={3} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="Informe atividade, disciplina e turma." required/></label>{error&&<p role="alert" className={styles.infoStrip}>{error}</p>}<button className={styles.primaryAction} type="submit" disabled={!space||!date||!times.length||!purpose.trim()}><Icon name="calendar" size={16}/> Enviar solicitação</button></form></div>:<BookingTable items={bookings.filter(b=>sameTeacher(b.teacher,username))} onStatus={onStatus}/>}</div>;
 }
 
-function TeacherAvailability() {
+function TeacherAvailability({bookings}:ReservationProps) {
  const [space,setSpace]=useState("Todos os espaços");
- return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Filtre por espaço e data."/><div className={styles.inlineEditor}><label>Espaço escolar<select value={space} onChange={e=>setSpace(e.target.value)}><option>Todos os espaços</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label></div><CalendarPanel space={space}/></div>;
+ return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Filtre por espaço e data."/><div className={styles.inlineEditor}><label>Espaço escolar<select value={space} onChange={e=>setSpace(e.target.value)}><option>Todos os espaços</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label></div><CalendarPanel space={space} allBookings={bookings}/></div>;
 }
 
 function LibrarianOverview({setActiveMenu}:{setActiveMenu:(menu:string)=>void}) {
@@ -278,20 +295,20 @@ function LibrarianSection({title}:{title:string}) {
  </div></div>;
 }
 
-function ActiveRoleContent({ role, menu, setActiveMenu }: { role: RoleKey; menu: string; setActiveMenu:(menu:string)=>void }) {
+function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: ReservationProps & { role: RoleKey; menu: string; setActiveMenu:(menu:string)=>void }) {
   if (role === "admin") {
     if (menu === "Visão geral") return <AdminOverview setActiveMenu={setActiveMenu}/>;
     if (menu === "Usuários") return <AdminUsers/>;
     if (menu === "Turmas") return <AdminClasses/>;
     if (menu === "Espaços") return <AdminSpaces/>;
-    if (menu === "Reservas") return <AdminReservations/>;
+    if (menu === "Reservas") return <AdminReservations {...reservation}/>;
     if (menu === "Biblioteca") return <AdminLibrary/>;
     return <AdminSettings/>;
   }
   if (role === "teacher") {
-    if (menu === "Visão geral") return <TeacherOverview setActiveMenu={setActiveMenu}/>;
-    if (menu === "Disponibilidade") return <TeacherAvailability/>;
-    return <TeacherReservations title={menu}/>;
+    if (menu === "Visão geral") return <TeacherOverview {...reservation} setActiveMenu={setActiveMenu}/>;
+    if (menu === "Disponibilidade") return <TeacherAvailability {...reservation}/>;
+    return <TeacherReservations {...reservation} title={menu} setActiveMenu={setActiveMenu}/>;
   }
   if (menu === "Visão geral") return <LibrarianOverview setActiveMenu={setActiveMenu}/>;
   return <LibrarianSection title={menu}/>;
@@ -303,6 +320,22 @@ export default function Home() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [isDemoLoggedIn, setIsDemoLoggedIn] = useState(false);
+  const [bookings,setBookings]=useState<Booking[]>(initialBookings);
+  function createBookings(items:Booking[]) {
+    if(selectedRole!=="teacher"||items.some(item=>!schoolSpaces.includes(item.space)||!schoolSlots.includes(item.time)||item.date<todayKey()||bookings.some(b=>blocksSlot(b)&&b.date===item.date&&b.time===item.time&&(b.space===item.space||sameTeacher(b.teacher,item.teacher)))))return false;
+    setBookings(old=>[...old,...items]);return true;
+  }
+  function changeBookingStatus(id:string,status:BookingStatus) {
+    setBookings(old=>old.map(b=>{
+      if(b.id!==id)return b;
+      const admin=selectedRole==="admin";const owner=selectedRole==="teacher"&&sameTeacher(b.teacher,username);
+      if(!admin&&!owner)return b;
+      if(admin&&b.status==="Pendente"&&(status==="Confirmada"||status==="Recusada"))return {...b,status};
+      if((b.status==="Pendente"||b.status==="Confirmada")&&status==="Cancelada"&&b.date>=todayKey())return {...b,status};
+      if(b.status==="Confirmada"&&b.date<todayKey()&&(status==="Utilizada"||status==="Não utilizada"))return {...b,status};
+      return b;
+    }));
+  }
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
 
@@ -358,7 +391,7 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} />
+            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} username={username} onCreate={createBookings} onStatus={changeBookingStatus} />
             <footer className={styles.dashboardFooter}>Kaavora · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
