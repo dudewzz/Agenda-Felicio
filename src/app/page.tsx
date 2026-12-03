@@ -226,28 +226,10 @@ function TeacherReservations({title}:{title:string}) {
 }
 
 function TeacherAvailability() {
-  const bookings = [
-    { time: "08:00–09:40", status: "Ocupado", space: "Sala de informática", teacher: "João Pereira", purpose: "Aula de informática" },
-    { time: "10:00–11:40", status: "Ocupado", space: "Sala de vídeo", teacher: "Maria Oliveira", purpose: "Exibição de atividade pedagógica" },
-    { time: "13:00–14:40", status: "Livre", space: "Laboratório de ciências", teacher: "—", purpose: "Nenhuma reserva neste horário" },
-    { time: "15:00–16:40", status: "Ocupado", space: "Sala de informática", teacher: "Ana Costa", purpose: "Pesquisa orientada" },
-  ];
-  return <div className={styles.roleContent}>
-    <SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Consulte os horários livres e ocupados e veja quem reservou cada espaço e para qual finalidade."/>
-    <div className={styles.panel}>
-      <div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA DOS ESPAÇOS</span><h2>Calendário</h2></div><span className={styles.chartBadge}>Prévia demonstrativa</span></div>
-      <CalendarPanel/>
-      <div className={styles.availabilityLegend}><span><i className={styles.legendOccupied}/> Horário ocupado</span><span><i className={styles.legendFree}/> Horário livre</span></div>
-    </div>
-    <section className={styles.panel}>
-      <div className={styles.panelHeading}><div><span className={styles.eyebrow}>DETALHES DOS HORÁRIOS</span><h2>Agenda por espaço</h2></div><span className={styles.chartBadge}>Dados ilustrativos</span></div>
-      <div className={styles.availabilityList}>{bookings.map((booking) => <article className={styles.availabilityCard} key={booking.time + booking.space}>
-        <div className={styles.availabilityTime}><strong>{booking.time}</strong><span className={booking.status === "Livre" ? styles.statusFree : styles.statusPending}>{booking.status}</span></div>
-        <div className={styles.availabilityDetails}><strong>{booking.space}</strong><span>Professor: {booking.teacher}</span><small>Finalidade: {booking.purpose}</small></div>
-      </article>)}</div>
-      <p className={styles.chartFootnote}>Os nomes, horários e finalidades acima são exemplos de apresentação. A agenda real será carregada das reservas cadastradas.</p>
-    </section>
-  </div>;
+ const [date,setDate]=useState("2026-12-04"),[space,setSpace]=useState("Todos os espaços");
+ const bookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
+ const visible=bookings.filter(item=>item.date===date&&(space==="Todos os espaços"||item.space===space));
+ return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Selecione data e espaço. A agenda só aparece quando há reserva no período."/><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>CONSULTAR A AGENDA</span><h2>Filtros</h2></div></div><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Espaço<select value={space} onChange={e=>setSpace(e.target.value)}><option>Todos os espaços</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label></div></section>{visible.length>0&&<section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA POR ESPAÇO</span><h2>Agendamentos do dia</h2></div></div><div className={styles.availabilityList}>{visible.map(item=><article className={styles.availabilityCard} key={item.time+item.space}><div className={styles.availabilityTime}><strong>{item.time}</strong><span className={styles.statusPending}>Ocupado</span></div><div className={styles.availabilityDetails}><strong>{item.space}</strong><span>Professor: {item.teacher}</span><small>Finalidade: {item.purpose}</small></div></article>)}</div></section>}</div>;
 }
 
 function LibrarianOverview() {
