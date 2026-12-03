@@ -1549,3 +1549,117 @@
 .calendarDaySelected { background:#c81e29; color:white; }
 .eyebrow,.heroEyebrow { color:#b91c24; }
 .workspace input[type=checkbox], .workspace input[type=radio] { accent-color:#c81e29; }
+
+/* Refinamento Kaavora — componentes compartilhados */
+.workspace { background: #f5f5f6; }
+.sidebar { background: #fff; backdrop-filter: none; overflow-y: auto; }
+.sidebarBottom { padding-top: 22px; flex-shrink: 0; }
+.topbar { height: 66px; background: #fff; backdrop-filter: none; }
+.dashboard { min-width: 0; }
+.dashboardContent { padding-top: 20px; }
+.dashboardHeading { padding: 20px 0 24px; }
+.dashboardHeading h1 { font-size: clamp(24px, 2.5vw, 32px); line-height: 1.2; letter-spacing: -.8px; overflow-wrap: anywhere; }
+.dashboardFooter { position: static; padding: 28px 0 12px; font-size: 12px; color: #666; line-height: 1.5; }
+.demoNotice { background: transparent; border: 0; border-radius: 0; padding: 0; gap: 7px; font-size: 12px; color: #626262; }
+.demoNotice svg { flex: 0 0 auto; }
+.demoPill { color: #525252; background: #f5f5f5; border-color: #e0e0e0; font-size: 10px; letter-spacing: .35px; }
+.demoPill > span { background: #737373; box-shadow: none; }
+.navItem { min-height: 42px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+.navActive { color: #a51d26; background: #fff0f1; }
+.sidebarLabel { font-size: 10px; color: #737373; }
+.roleContent { gap: 18px; animation: none; min-width: 0; }
+.panel,.calendarPanel,.statFeature,.spaceCard,.settingCard,.teacherQuickGrid article,.libraryStats article,.bookingForm { border: 1px solid #dedee1; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.035); min-width: 0; }
+.panel { min-height: 0; padding: 20px; }
+.panelHeading { align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.panel h2,.calendarPanel h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.3px; }
+.eyebrow { font-size: 10px; letter-spacing: .8px; font-weight: 700; }
+.sectionTitle { margin: 0 0 4px; align-items: flex-start; }
+.sectionTitle h2 { font-size: 21px; line-height: 1.25; margin-top: 4px; }
+.sectionTitle p { font-size: 13px; color: #626262; }
+.statFeature { min-height: 125px; padding: 17px; }
+.statFeature small,.teacherQuickGrid small,.libraryStats small { font-size: 11px; line-height: 1.4; letter-spacing: .35px; color: #595959; }
+.statFeature strong,.teacherQuickGrid strong,.libraryStats strong { font-size: 28px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.statFeature > span:last-child,.teacherQuickGrid p,.libraryStats p { font-size: 12px; color: #626262; }
+.statFeature .statIcon,.teacherQuickGrid article > span,.libraryStats article > span,.settingCard > span { color: #525252; background: #f0f0f1; }
+.teacherWelcome,.libraryWelcome { padding: 14px 0 4px; border: 0; border-radius: 0; background: transparent; }
+.teacherWelcome h2,.libraryWelcome h2 { margin-top: 4px; font-size: 20px; }
+.teacherIllustration,.libraryWelcome > span { width: 44px; height: 44px; border-radius: 10px; color: #525252; background: #ebebed; }
+.teacherIllustration svg,.libraryWelcome > span svg { width: 24px; height: 24px; }
+.primaryAction,.loginSubmit { background: #b91c24; box-shadow: none; border-radius: 8px; font-size: 13px; font-weight: 650; min-height: 44px; }
+.primaryAction:not(:disabled):hover,.loginSubmit:not(:disabled):hover { background: #991b22; transform: none; box-shadow: none; }
+.secondaryAction,.dangerAction,.tableAction { font-size: 13px; min-height: 38px; font-weight: 600; border-radius: 8px; }
+.secondaryAction:hover,.tableAction:hover { transform: none; }
+.inlineEditor { background: #fafafa; border-radius: 10px; padding: 16px; }
+.inlineEditor h3 { font-size: 17px; }
+.inlineEditor label,.settingsForm label,.bookingForm label,.formTwoColumns label,.loginForm label { font-size: 13px; font-weight: 600; line-height: 1.4; color: #333; }
+.inlineEditor label,.formTwoColumns label { display: grid; gap: 7px; min-width: 0; }
+.inlineEditor input:not([type=checkbox]):not([type=radio]),.inlineEditor select,.settingsForm input:not([type=checkbox]):not([type=radio]),.settingsForm select,.bookingForm input:not([type=checkbox]):not([type=radio]),.bookingForm select,.bookingForm textarea,.inlineSelect,.loginForm input { width: 100%; min-width: 0; min-height: 42px; font-size: 14px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; padding: 10px 12px; }
+.inlineEditor input:focus,.inlineEditor select:focus,.settingsForm input:focus,.settingsForm select:focus,.bookingForm input:focus,.bookingForm select:focus,.bookingForm textarea:focus,.inlineSelect:focus,.loginForm input:focus { outline: 2px solid #b91c24; outline-offset: 1px; box-shadow: none; }
+.inlineEditor p,.inlineEditor small,.settingsForm p,.settingsForm small,.slotPicker > small { font-size: 12px; color: #5e5e5e; }
+.searchBox { min-width: min(100%, 220px); border-radius: 8px; border-color: #d4d4d8; }
+.searchBox input { font-size: 14px; min-height: 42px; }
+.searchBox:focus-within { outline: 2px solid #b91c24; outline-offset: 1px; }
+.tableHeading { gap: 12px; flex-wrap: wrap; }
+.tableHeading strong { font-size: 15px; }
+.tableHeading small { font-size: 12px; color: #626262; }
+.tableScroll { max-width: 100%; overflow-x: auto; }
+.dataTable th { font-size: 11px; color: #555; letter-spacing: .25px; background: #f8f8f9; }
+.dataTable td { font-size: 13px; color: #454545; padding: 14px 12px; border-color: #ececee; }
+.dataTable td strong { font-size: 13px; color: #242424; }
+.dataTable td small { font-size: 12px; color: #626262; }
+.dataTable tbody tr:hover { background: #fafafa; }
+.infoStrip { background: #f7f7f8; border-color: #e4e4e7; color: #555; padding: 10px 12px; font-size: 12px; border-radius: 8px; }
+.infoStrip svg { color: #626262; }
+.statusActive,.statusPending,.statusFree,.chartBadge,.filterChip { font-size: 11px; line-height: 1.4; }
+.attentionItem,.teacherTaskButton { gap: 12px; padding: 13px 8px; border-bottom: 1px solid #ececee; border-radius: 6px; }
+.attentionItem:hover,.teacherTaskButton:hover { background: #f7f7f8; }
+.attentionItem strong,.teacherTaskButton strong,.settingCard strong,.gradeYearButton strong,.classChipButton strong { font-size: 14px; }
+.attentionItem small,.teacherTaskButton small,.settingCard p,.gradeYearButton span,.classChipButton small,.overdueRow small { font-size: 12px; color: #626262; }
+.teacherTaskButton > span:first-child:not(.taskNumber) { flex: 1; display: grid; gap: 4px; }
+.taskNumber { font-size: 12px; }
+.calendarMonth { font-size: 17px; }
+.calendarDay,.calendarBlank { height: 42px; font-size: 13px; }
+.calendarWeekday,.calendarLegend { font-size: 11px; }
+.selectedDateInfo { background: #f5f5f6; }
+.selectedDateInfo strong,.availabilityTime strong,.availabilityDetails strong { font-size: 14px; }
+.availabilityDetails span,.availabilityDetails small,.studentProfile strong,.generatedKey strong { font-size: 13px; }
+.studentProfile small,.generatedKey small { font-size: 12px; color: #626262; }
+.availabilityCard,.classChipButton { background: #fafafa; }
+.slotGrid label,.gradeTab,.gradeTabActive { font-size: 13px; min-height: 40px; }
+.slotGrid input { flex-shrink: 0; }
+.loginBrandPanel { background: #151515; }
+.loginIntro { margin: clamp(28px,5vh,54px) 0 26px; }
+.loginIntro h1 { font-size: clamp(28px,3vw,40px); line-height: 1.18; letter-spacing: -1px; }
+.profileOption { border-radius: 10px; }
+.profileOption strong { font-size: 15px; }
+.profileOption small { font-size: 12px; }
+.profileOption:hover { transform: none; }
+.profileOptionActive { border-color: #e25e65; background: rgba(185,28,36,.18); box-shadow: none; }
+.loginFormPanel { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 28px; padding: 40px 32px; }
+.loginFormWrap { width: min(100%, 410px); }
+.loginFormIcon { margin-bottom: 15px; border-radius: 10px; }
+.loginFormDescription { font-size: 14px; }
+.loginForm { margin-top: 20px; gap: 8px; }
+.loginHint { border: 0; background: transparent; padding: 0; font-size: 12px; line-height: 1.5; }
+.loginHint svg { flex-shrink: 0; }
+.loginCopyright { position: static; color: #666; font-size: 12px; text-align: center; }
+.loginBrandFooter { font-size: 12px; line-height: 1.5; }
+@media(max-width:700px) {
+ .sidebar { overflow-y: visible; }
+ .sidebarBottom { padding-top: 8px; }
+ .topbar { height: auto; min-height: 58px; gap: 8px; padding: 10px 13px; }
+ .dashboardContent { padding: 16px 13px 22px; }
+ .dashboardHeading { padding: 20px 0; }
+ .panel,.calendarPanel { padding: 15px; }
+ .navItem { font-size: 12px; }
+ .loginFormPanel { min-height: auto; padding: 32px 22px; }
+ .availabilityCard { padding: 12px; }
+}
+@media(max-width:460px) {
+ .slotGrid { grid-template-columns: 1fr; }
+ .calendarDay,.calendarBlank { height: 36px; font-size: 12px; }
+ .demoPill { font-size: 9px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .workspace *,.loginPage * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
