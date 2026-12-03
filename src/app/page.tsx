@@ -199,22 +199,18 @@ function AdminSpaces() {
 }
 
 function AdminSettings() {
-  const groups = [
-    { icon: "users", title: "Contas e permissões", text: "Criar usuários, definir perfis, redefinir senhas temporárias e revisar acessos." },
-    { icon: "building", title: "Dados da escola", text: "Nome da instituição, identificação e informações exibidas na plataforma." },
-    { icon: "calendar", title: "Regras de agendamento", text: "Antecedência, duração dos períodos, limites e regras para cancelamento." },
-    { icon: "clock", title: "Funcionamento dos espaços", text: "Dias da semana, horários de abertura e intervalos de cada ambiente." },
-    { icon: "bell", title: "Notificações", text: "Avisos de reservas, alterações, devoluções e comunicados internos." },
-    { icon: "book", title: "Parâmetros da biblioteca", text: "Prazos de devolução, regras para avisos e histórico de empréstimos." },
-    { icon: "shield", title: "Segurança e auditoria", text: "Histórico de ações, sessões e controles de acesso por perfil." },
-    { icon: "info", title: "Manutenção e dados", text: "Estado da conexão, rotina de manutenção e cópias de segurança." },
-  ];
-  return <div className={styles.roleContent}>
-    <SectionTitle eyebrow="CONTROLE DA PLATAFORMA" title="Configurações" description="Centralize as regras e preferências que mantêm a Agenda Felício organizada."/>
-    <div className={styles.settingsIntro}><strong>Configurações gerais</strong><span>As opções abaixo representam as áreas que serão configuráveis pelo administrador. Os controles serão ativados quando os módulos estiverem conectados.</span></div>
-    <div className={styles.settingsGrid}>{groups.map((item)=><article className={styles.settingCard} key={item.title}><span><Icon name={item.icon} size={20}/></span><div><strong>{item.title}</strong><p>{item.text}</p></div><Icon name="chevron" size={17}/></article>)}</div>
-    <div className={styles.infoStrip}><Icon name="lock" size={18}/><span>Alterações administrativas deverão ficar registradas para permitir consulta posterior. Nenhuma dessas configurações altera dados reais nesta demonstração.</span></div>
-  </div>;
+ const groups=[{icon:"users",title:"Contas e permissões",text:"Regras para criação de contas e perfis."},{icon:"calendar",title:"Regras de agendamento",text:"Horários letivos, intervalos e conflitos."},{icon:"building",title:"Funcionamento dos espaços",text:"Dias e horários de abertura."},{icon:"bell",title:"Notificações",text:"Avisos de reservas e devoluções."},{icon:"book",title:"Parâmetros da biblioteca",text:"Prazos e avisos de atraso."},{icon:"shield",title:"Segurança e auditoria",text:"Políticas de acesso e histórico."}];
+ const [active,setActive]=useState<string|null>(null),[saved,setSaved]=useState(false);
+ return <div className={styles.roleContent}><SectionTitle eyebrow="CONTROLE DA PLATAFORMA" title="Configurações" description="Abra cada área para ajustar as regras da escola."/>
+ {!active?<div className={styles.settingsGrid}>{groups.map(item=><button type="button" className={styles.settingCard} key={item.title} onClick={()=>{setActive(item.title);setSaved(false);}}><span><Icon name={item.icon} size={20}/></span><div><strong>{item.title}</strong><p>{item.text}</p></div><Icon name="chevron" size={17}/></button>)}</div>:<section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>CONFIGURAÇÃO</span><h2>{active}</h2></div><button type="button" className={styles.secondaryAction} onClick={()=>setActive(null)}><Icon name="arrowLeft" size={15}/> Voltar</button></div>
+ {active==="Contas e permissões"&&<div className={styles.settingsForm}><label>Criação de contas<select defaultValue="Somente administrador"><option>Somente administrador</option></select></label><label>Perfis com acesso<select defaultValue="Professor e Bibliotecário"><option>Professor e Bibliotecário</option></select></label><label>Senha inicial<select defaultValue="Uso único com troca obrigatória"><option>Uso único com troca obrigatória</option></select></label></div>}
+ {active==="Regras de agendamento"&&<div className={styles.settingsForm}><p>Grade de aulas da escola. Desmarque um período para impedir novas solicitações naquele horário.</p>{["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"].map(time=><label className={styles.checkSetting} key={time}><input type="checkbox" defaultChecked/> Permitir {time}</label>)}<small>Intervalos bloqueados: 09:30–09:50, 12:15–13:00 e 15:30–15:50.</small></div>}
+ {active==="Funcionamento dos espaços"&&<div className={styles.settingsForm}><label>Abre às<input type="time" defaultValue="07:00"/></label><label>Encerra às<input type="time" defaultValue="17:30"/></label><label>Dias<select defaultValue="Segunda a sexta"><option>Segunda a sexta</option><option>Segunda a sábado</option></select></label></div>}
+ {active==="Notificações"&&<div className={styles.settingsForm}>{["Solicitações de reserva","Alterações e cancelamentos","Atrasos na biblioteca"].map(item=><label className={styles.checkSetting} key={item}><input type="checkbox" defaultChecked/> {item}</label>)}</div>}
+ {active==="Parâmetros da biblioteca"&&<div className={styles.settingsForm}><label>Prazo padrão em dias<input type="number" min="1" defaultValue="7"/></label><label>Avisar após o vencimento<select defaultValue="Sim"><option>Sim</option><option>Não</option></select></label><p>A data prevista pode ser definida individualmente em cada empréstimo.</p></div>}
+ {active==="Segurança e auditoria"&&<div className={styles.settingsForm}><p>Contas individuais e chaves iniciais de uso único, com troca obrigatória de senha.</p><label>Tempo de sessão<select defaultValue="Até sair da conta"><option>Até sair da conta</option><option>30 minutos</option><option>1 hora</option></select></label></div>}
+ <div className={styles.editorActions}><button type="button" className={styles.primaryAction} onClick={()=>setSaved(true)}>Salvar configurações</button>{saved&&<span className={styles.savedMessage}>Preferências salvas nesta demonstração.</span>}</div></section>}
+ <div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os controles são interativos no protótipo. A aplicação das regras depende da integração com o banco e autenticação.</span></div></div>;
 }
 
 function TeacherOverview() {
