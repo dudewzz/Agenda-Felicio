@@ -179,8 +179,8 @@ function AdminOverview() {
         <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div>
         <ul className={styles.activityList}>
           <li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li>
-          <li><span className={styles.activityDot mint}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li>
-          <li><span className={styles.activityDot violet}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li>
+          <li><span className={`${styles.activityDot} ${styles.mint}`}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li>
+          <li><span className={`${styles.activityDot} ${styles.violet}`}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li>
         </ul>
       </section>
     </div>
