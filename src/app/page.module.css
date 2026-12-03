@@ -1411,3 +1411,38 @@
 @media(max-width:700px) { .sectionTitle { align-items:flex-start; flex-direction:column; } .adminStats,.libraryStats,.teacherQuickGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .spaceGrid,.settingsGrid,.reservationSummary { grid-template-columns:1fr; } .libraryShortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); } .teacherWelcome,.libraryWelcome { padding:18px; } .teacherWelcome h2,.libraryWelcome h2 { font-size:18px; } }
 @media(max-width:460px) { .adminStats,.libraryStats,.teacherQuickGrid { grid-template-columns:1fr; } .formTwoColumns { grid-template-columns:1fr; } .barChart { gap:7px; } }
 @media(prefers-reduced-motion:reduce) { .roleContent,.barTrack i { animation:none; } .primaryAction,.spaceCard,.settingCard { transition:none; } }
+
+
+/* Complementos dos painéis de professor, biblioteca e configurações */
+.settingsIntro { display:flex; flex-direction:column; gap:6px; padding:17px 19px; border:1px solid #d6e7f7; border-radius:14px; background:#f5faff; }
+.settingsIntro strong { color:#294475; font-size:12px; }
+.settingsIntro span { color:#8292aa; font-size:9px; line-height:1.6; }
+.teacherTask { display:flex; align-items:center; gap:11px; padding:15px 0; border-bottom:1px solid #edf1f8; color:#168d79; }
+.teacherTask:last-child { border:0; }
+.teacherTask > div { flex:1; }
+.teacherTask strong,.teacherTask small { display:block; }
+.teacherTask strong { color:#344d7e; font-size:10px; }
+.teacherTask small { margin-top:4px; color:#8e9bb2; font-size:8px; line-height:1.5; }
+.taskNumber { width:27px; height:27px; display:grid; place-items:center; border-radius:9px; color:#1765ed; background:#edf4ff; font-size:9px; font-weight:800; }
+.teacherReminderGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:16px; }
+.teacherReminderGrid div { padding:14px; border:1px solid #e6edf7; border-radius:11px; background:#fbfdff; }
+.teacherReminderGrid strong { color:#40567e; font-size:9px; }
+.teacherReminderGrid p { margin-top:5px; color:#8d9ab1; font-size:8px; line-height:1.55; }
+.libraryOverviewGrid { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr); gap:14px; }
+.libraryWorkflow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:17px; }
+.libraryWorkflow div { display:grid; grid-template-columns:28px 1fr; column-gap:9px; align-items:center; padding:12px; border:1px solid #edf1f8; border-radius:11px; background:#fcfdff; }
+.libraryWorkflow div > span { width:26px; height:26px; display:grid; place-items:center; grid-row:span 2; border-radius:8px; color:#7059bd; background:#f0ecff; font-size:9px; font-weight:800; }
+.libraryWorkflow strong { color:#40567e; font-size:9px; }
+.libraryWorkflow small { margin-top:4px; color:#929fb6; font-size:8px; line-height:1.5; }
+.libraryAlert { display:flex; align-items:flex-start; gap:10px; padding:14px 0; border-bottom:1px solid #edf1f8; color:#8066cf; }
+.libraryAlert:last-child { border:0; }
+.libraryAlert div { flex:1; }
+.libraryAlert strong,.libraryAlert small { display:block; }
+.libraryAlert strong { color:#40567e; font-size:9px; }
+.libraryAlert small { margin-top:4px; color:#929fb6; font-size:8px; line-height:1.5; }
+.gradeGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.gradeGrid div { display:flex; flex-direction:column; gap:5px; padding:15px; border:1px solid #dce5f8; border-radius:12px; background:#fff; }
+.gradeGrid strong { color:#294475; font-size:14px; }
+.gradeGrid span { color:#8d9ab1; font-size:8px; }
+@media(max-width:800px) { .libraryOverviewGrid { grid-template-columns:1fr; } .teacherReminderGrid { grid-template-columns:1fr; } }
+@media(max-width:560px) { .libraryWorkflow { grid-template-columns:1fr; } .gradeGrid { grid-template-columns:1fr; } }
