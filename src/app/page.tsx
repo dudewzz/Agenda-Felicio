@@ -23,7 +23,8 @@ const roles: Record<RoleKey, {
     icon: "settings",
     menu: [
       { label: "Visão geral", icon: "grid", description: "Resumo da plataforma e seus principais módulos." },
-      { label: "Usuários", icon: "users", description: "Gerenciamento de alunos, professores e bibliotecários." },
+      { label: "Usuários", icon: "users", description: "Gerenciamento das contas e dos perfis da plataforma." },
+      { label: "Turmas", icon: "users", description: "Cadastro das turmas por ano escolar." },
       { label: "Espaços", icon: "building", description: "Cadastro, horários e situação dos espaços escolares." },
       { label: "Reservas", icon: "calendar", description: "Consulta das reservas registradas na escola." },
       { label: "Biblioteca", icon: "book", description: "Acompanhamento geral da biblioteca e dos empréstimos." },
@@ -58,15 +59,14 @@ const roles: Record<RoleKey, {
     eyebrow: "BIBLIOTECA ESCOLAR",
     icon: "book",
     menu: [
-      { label: "Visão geral", icon: "grid", description: "Resumo das atividades da biblioteca." },
-      { label: "Acervo", icon: "book", description: "Cadastro e consulta dos livros da biblioteca." },
-      { label: "Alunos", icon: "users", description: "Consulta e cadastro dos alunos leitores." },
-      { label: "Empréstimos", icon: "arrow", description: "Registro e acompanhamento dos empréstimos." },
-      { label: "Devoluções", icon: "check", description: "Registro de devoluções e consulta de pendências." },
-      { label: "Avisos", icon: "bell", description: "Histórico de avisos aos alunos." },
+      { label: "Visão geral", icon: "grid", description: "Resumo dos empréstimos, devoluções e avisos." },
+      { label: "Alunos", icon: "users", description: "Alunos organizados por ano e turma, com ficha individual." },
+      { label: "Empréstimos", icon: "arrow", description: "Acompanhamento dos empréstimos registrados nas fichas." },
+      { label: "Devoluções", icon: "check", description: "Registro e consulta das devoluções pendentes." },
+      { label: "Avisos", icon: "bell", description: "Registro e histórico compartilhado dos avisos." },
     ],
     metrics: [
-      { label: "Livros no acervo", value: "—", detail: "Aguardando conexão com dados", icon: "book" },
+      { label: "Alunos cadastrados", value: "—", detail: "Aguardando conexão com dados", icon: "users" },
       { label: "Empréstimos ativos", value: "—", detail: "Aguardando conexão com dados", icon: "arrow" },
       { label: "Devoluções pendentes", value: "—", detail: "Aguardando conexão com dados", icon: "clock" },
     ],
@@ -176,8 +176,7 @@ function AdminOverview() {
         <p className={styles.chartFootnote}>Os valores são fictícios e serão substituídos por métricas reais quando a plataforma registrar acessos.</p>
       </section>
       <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div>
-        <ul className={styles.activityList}>
+        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div>        <ul className={styles.activityList}>
           <li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li>
           <li><span className={`${styles.activityDot} ${styles.mint}`}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li>
           <li><span className={`${styles.activityDot} ${styles.violet}`}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li>
@@ -195,6 +194,14 @@ function AdminUsers() {
   return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DE ACESSO" title="Usuários" description="Organize as contas e os perfis que utilizam a Agenda Felício." action="Novo usuário"/><div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input aria-label="Buscar usuário" placeholder="Buscar por nome ou usuário"/></div><span className={styles.filterChip}>Todos os perfis⌄</span><span className={styles.filterChip}>Todos os status⌄</span></div><div className={styles.panel}><div className={styles.tableHeading}><div><strong>Contas da plataforma</strong><small>Exemplos de registros — ainda não são dados reais</small></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>ACESSO</th></tr></thead><tbody><tr><td><strong>Maria Oliveira</strong><small>maria.oliveira</small></td><td>Professor</td><td><span className={styles.statusActive}>Ativo</span></td><td>Conta individual</td></tr><tr><td><strong>João Santos</strong><small>joao.santos</small></td><td>Bibliotecário</td><td><span className={styles.statusActive}>Ativo</span></td><td>Conta individual</td></tr><tr><td><strong>Ana Costa</strong><small>ana.costa</small></td><td>Professor</td><td><span className={styles.statusPending}>Troca de senha</span></td><td>Primeiro acesso</td></tr></tbody></table></div></div><div className={styles.infoStrip}><Icon name="lock" size={18}/><span>As contas de professores e bibliotecários serão individuais, criadas pelo administrador e com troca obrigatória da senha inicial.</span></div></div>;
 }
 
+function AdminClasses() {
+  const grades = [
+    { level: "Ensino Fundamental", years: ["6º ano", "7º ano", "8º ano", "9º ano"] },
+    { level: "Ensino Médio", years: ["1º ano", "2º ano", "3º ano"] },
+  ];
+  return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO ESCOLAR" title="Turmas" description="Cadastre e organize as turmas existentes em cada ano escolar." action="Adicionar turma"/><div className={styles.infoStrip}><Icon name="info" size={18}/><span>O administrador define as turmas que realmente existem em cada ano. As letras A, B, C e outras não são presumidas pelo sistema.</span></div><div className={styles.gradeManagement}>{grades.map((group) => <section className={styles.panel} key={group.level}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>CADASTRO DE TURMAS</span><h2>{group.level}</h2></div></div><div className={styles.gradeManagementList}>{group.years.map((year) => <div key={year}><strong>{year}</strong><span>Turmas cadastradas pelo administrador</span><small>Exemplo: 6º A, 6º B — conforme a escola cadastrar</small></div>)}</div></section>)}</div></div>;
+}
+
 function AdminSpaces() {
   const spaces = [{name:"Sala de informática",type:"Tecnologia",icon:"monitor",status:"Ativo",capacity:"30 pessoas"},{name:"Sala de vídeo",type:"Multimídia",icon:"presentation",status:"Ativo",capacity:"35 pessoas"},{name:"Laboratório de ciências",type:"Ciências",icon:"flask",status:"Ativo",capacity:"28 pessoas"},{name:"Biblioteca",type:"Leitura",icon:"book",status:"Ativo",capacity:"40 pessoas"}];
   return <div className={styles.roleContent}><SectionTitle eyebrow="ESTRUTURA ESCOLAR" title="Espaços" description="Gerencie os ambientes disponíveis para agendamento na escola." action="Adicionar espaço"/><div className={styles.spaceGrid}>{spaces.map((space)=><article className={styles.spaceCard} key={space.name}><span className={styles.spaceIcon}><Icon name={space.icon} size={22}/></span><span className={styles.statusActive}>{space.status}</span><h3>{space.name}</h3><p>{space.type} · {space.capacity}</p><div><span>Disponibilidade</span><strong>Configuração pendente</strong></div></article>)}</div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os espaços e horários exibidos são exemplos de interface. A configuração real será cadastrada pelo administrador.</span></div></div>;
@@ -205,7 +212,7 @@ function AdminReservations() {
 }
 
 function AdminLibrary() {
-  return <div className={styles.roleContent}><SectionTitle eyebrow="ACOMPANHAMENTO DA BIBLIOTECA" title="Biblioteca" description="Visão administrativa dos empréstimos, devoluções e avisos."/><div className={styles.adminStats}><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>LIVROS CADASTRADOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES PENDENTES</small><strong>—</strong><span>Sem banco conectado</span></article></div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os indicadores reais aparecerão quando o módulo de biblioteca e o banco de dados forem implementados.</span></div></div>;
+  return <div className={styles.roleContent}><SectionTitle eyebrow="ACOMPANHAMENTO DA BIBLIOTECA" title="Biblioteca" description="Acompanhe os empréstimos, as devoluções pendentes e os avisos registrados pelos bibliotecários."/><div className={styles.adminStats}><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>ALUNOS CADASTRADOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES PENDENTES</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="bell" size={19}/></span><small>AVISOS REGISTRADOS</small><strong>—</strong><span>Histórico compartilhado</span></article></div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>A biblioteca registra o livro diretamente na ficha do aluno. Não há catálogo ou cadastro individual do acervo.</span></div></div>;
 }
 
 function AdminSettings() {
@@ -215,7 +222,7 @@ function AdminSettings() {
     { icon: "calendar", title: "Regras de agendamento", text: "Antecedência, duração dos períodos, limites e regras para cancelamento." },
     { icon: "clock", title: "Funcionamento dos espaços", text: "Dias da semana, horários de abertura e intervalos de cada ambiente." },
     { icon: "bell", title: "Notificações", text: "Avisos de reservas, alterações, devoluções e comunicados internos." },
-    { icon: "book", title: "Parâmetros da biblioteca", text: "Prazos padrão, avisos de atraso e organização do acervo." },
+    { icon: "book", title: "Parâmetros da biblioteca", text: "Prazos de devolução, regras para avisos e histórico de empréstimos." },
     { icon: "shield", title: "Segurança e auditoria", text: "Histórico de ações, sessões e controles de acesso por perfil." },
     { icon: "info", title: "Manutenção e dados", text: "Estado da conexão, rotina de manutenção e cópias de segurança." },
   ];
@@ -237,13 +244,12 @@ function TeacherOverview() {
     </div>
     <div className={styles.teacherBottomGrid}>
       <CalendarPanel/>
-      <section className={styles.panel}><span className={styles.eyebrow}>PRÓXIMOS PASSOS</span><h2>Atalhos da sua agenda</h2>
+      <section className={styles.panel}><span className={styles.eyebrow}>SUA AGENDA</span><h2>Atalhos</h2>
         <div className={styles.teacherTask}><span className={styles.taskNumber}>01</span><div><strong>Solicitar uma reserva</strong><small>Escolha o espaço, a data, o horário e informe a finalidade.</small></div><Icon name="chevron" size={16}/></div>
-        <div className={styles.teacherTask}><span className={styles.taskNumber}>02</span><div><strong>Acompanhar solicitações</strong><small>Consulte o andamento, confirmação ou cancelamento das reservas.</small></div><Icon name="chevron" size={16}/></div>
-        <div className={styles.teacherTask}><span className={styles.taskNumber}>03</span><div><strong>Ver disponibilidade</strong><small>Confira os horários ocupados e livres por espaço.</small></div><Icon name="chevron" size={16}/></div>
+        <div className={styles.teacherTask}><span className={styles.taskNumber}>02</span><div><strong>Acompanhar minhas reservas</strong><small>Consulte o andamento, a confirmação ou o cancelamento.</small></div><Icon name="chevron" size={16}/></div>
+        <div className={styles.teacherTask}><span className={styles.taskNumber}>03</span><div><strong>Consultar disponibilidade</strong><small>Veja os horários livres e ocupados de cada espaço.</small></div><Icon name="chevron" size={16}/></div>
       </section>
     </div>
-    <section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>LEMBRETES</span><h2>Antes de reservar</h2></div><Icon name="info" size={18}/></div><div className={styles.teacherReminderGrid}><div><strong>Confira o horário</strong><p>Verifique se o espaço está livre no período desejado.</p></div><div><strong>Informe a finalidade</strong><p>Descreva a atividade para facilitar a organização da escola.</p></div><div><strong>Acompanhe a resposta</strong><p>Consulte suas reservas para verificar a situação da solicitação.</p></div></div></section>
   </div>;
 }
 
@@ -252,53 +258,85 @@ function TeacherReservations({ title }: { title: string }) {
 }
 
 function TeacherAvailability() {
-  return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Confira a ocupação dos espaços antes de solicitar uma reserva."/><div className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA DOS ESPAÇOS</span><h2>Calendário de disponibilidade</h2></div><span className={styles.chartBadge}>Prévia</span></div><CalendarPanel/><div className={styles.availabilityLegend}><span><i className={styles.legendOccupied}/> Horário ocupado</span><span><i className={styles.legendSelected}/> Data selecionada</span><span><i className={styles.legendFree}/> Disponibilidade a consultar</span></div></div></div>;
+  const bookings = [
+    { time: "08:00–09:40", status: "Ocupado", space: "Sala de informática", teacher: "João Pereira", purpose: "Aula de informática" },
+    { time: "10:00–11:40", status: "Ocupado", space: "Sala de vídeo", teacher: "Maria Oliveira", purpose: "Exibição de atividade pedagógica" },
+    { time: "13:00–14:40", status: "Livre", space: "Laboratório de ciências", teacher: "—", purpose: "Nenhuma reserva neste horário" },
+    { time: "15:00–16:40", status: "Ocupado", space: "Sala de informática", teacher: "Ana Costa", purpose: "Pesquisa orientada" },
+  ];
+  return <div className={styles.roleContent}>
+    <SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Consulte os horários livres e ocupados e veja quem reservou cada espaço e para qual finalidade."/>
+    <div className={styles.panel}>
+      <div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA DOS ESPAÇOS</span><h2>Calendário</h2></div><span className={styles.chartBadge}>Prévia demonstrativa</span></div>
+      <CalendarPanel/>
+      <div className={styles.availabilityLegend}><span><i className={styles.legendOccupied}/> Horário ocupado</span><span><i className={styles.legendFree}/> Horário livre</span></div>
+    </div>
+    <section className={styles.panel}>
+      <div className={styles.panelHeading}><div><span className={styles.eyebrow}>DETALHES DOS HORÁRIOS</span><h2>Agenda por espaço</h2></div><span className={styles.chartBadge}>Dados ilustrativos</span></div>
+      <div className={styles.availabilityList}>{bookings.map((booking) => <article className={styles.availabilityCard} key={booking.time + booking.space}>
+        <div className={styles.availabilityTime}><strong>{booking.time}</strong><span className={booking.status === "Livre" ? styles.statusFree : styles.statusPending}>{booking.status}</span></div>
+        <div className={styles.availabilityDetails}><strong>{booking.space}</strong><span>Professor: {booking.teacher}</span><small>Finalidade: {booking.purpose}</small></div>
+      </article>)}</div>
+      <p className={styles.chartFootnote}>Os nomes, horários e finalidades acima são exemplos de apresentação. A agenda real será carregada das reservas cadastradas.</p>
+    </section>
+  </div>;
 }
 
 function LibrarianOverview() {
   return <div className={styles.roleContent}>
-    <div className={styles.libraryWelcome}><div><span className={styles.eyebrow}>BIBLIOTECA ESCOLAR</span><h2>Uma visão completa da rotina da biblioteca.</h2><p>Organize o acervo, acompanhe os empréstimos e mantenha o histórico de atendimento aos alunos em um só lugar.</p></div><span><Icon name="book" size={39}/></span></div>
+    <div className={styles.libraryWelcome}><div><span className={styles.eyebrow}>BIBLIOTECA ESCOLAR</span><h2>Acompanhe os empréstimos dos alunos.</h2><p>Localize cada aluno por ano e turma, abra sua ficha e registre livros emprestados, devoluções e avisos.</p></div><span><Icon name="book" size={39}/></span></div>
     <div className={styles.libraryStats}>
-      <article><span><Icon name="book" size={19}/></span><small>TÍTULOS NO ACERVO</small><strong>—</strong><p>Livros cadastrados</p></article>
-      <article><span><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><p>Livros com alunos</p></article>
-      <article><span><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES ATRASADAS</small><strong>—</strong><p>Precisam de acompanhamento</p></article>
+      <article><span><Icon name="users" size={19}/></span><small>ALUNOS CADASTRADOS</small><strong>—</strong><p>Organizados por ano e turma</p></article>
+      <article><span><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><p>Registrados nas fichas</p></article>
+      <article><span><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES PENDENTES</small><strong>—</strong><p>Com prazo definido</p></article>
       <article><span><Icon name="bell" size={19}/></span><small>AVISOS REGISTRADOS</small><strong>—</strong><p>Histórico compartilhado</p></article>
     </div>
     <div className={styles.libraryOverviewGrid}>
-      <section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>FLUXO DE ATENDIMENTO</span><h2>Atalhos de trabalho</h2></div></div>
-        <div className={styles.libraryWorkflow}><div><span>1</span><strong>Localizar aluno</strong><small>Consulte por série, turma e nome.</small></div><div><span>2</span><strong>Selecionar livro</strong><small>Confira o cadastro e a disponibilidade.</small></div><div><span>3</span><strong>Registrar empréstimo</strong><small>Defina a data prevista de devolução.</small></div><div><span>4</span><strong>Acompanhar retorno</strong><small>Registre devolução ou novo aviso.</small></div></div>
+      <section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ORGANIZAÇÃO DOS ALUNOS</span><h2>Localize uma ficha</h2></div></div>
+        <div className={styles.libraryWorkflow}><div><span>1</span><strong>Escolha o ano</strong><small>Do 6º ao 9º ano e do 1º ao 3º ano do Ensino Médio.</small></div><div><span>2</span><strong>Escolha a turma</strong><small>Consulte somente as turmas cadastradas pela administração.</small></div><div><span>3</span><strong>Abra o aluno</strong><small>Confira nome, série, turma e histórico de empréstimos.</small></div><div><span>4</span><strong>Registre a movimentação</strong><small>Informe o livro, a devolução prevista e os avisos.</small></div></div>
       </section>
-      <section className={styles.panel}><span className={styles.eyebrow}>ACOMPANHAMENTO</span><h2>O que merece atenção</h2>
-        <div className={styles.libraryAlert}><Icon name="clock" size={18}/><div><strong>Devoluções próximas ou atrasadas</strong><small>Consulte os empréstimos e registre os avisos necessários.</small></div></div>
-        <div className={styles.libraryAlert}><Icon name="bell" size={18}/><div><strong>Histórico de avisos</strong><small>Todos os bibliotecários consultam os mesmos registros.</small></div></div>
-        <div className={styles.libraryAlert}><Icon name="users" size={18}/><div><strong>Cadastro de alunos</strong><small>Organizado por série e turma, com ficha individual.</small></div></div>
+      <section className={styles.panel}><span className={styles.eyebrow}>ROTINA COMPARTILHADA</span><h2>Acompanhamento</h2>
+        <div className={styles.libraryAlert}><Icon name="clock" size={18}/><div><strong>Devoluções pendentes</strong><small>Consulte o prazo definido em cada empréstimo.</small></div></div>
+        <div className={styles.libraryAlert}><Icon name="bell" size={18}/><div><strong>Histórico de avisos</strong><small>Registre novos avisos sem apagar os anteriores.</small></div></div>
+        <div className={styles.libraryAlert}><Icon name="users" size={18}/><div><strong>Contas individuais</strong><small>Todos os bibliotecários consultam os mesmos registros.</small></div></div>
       </section>
     </div>
-    <section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>MÓDULOS DA BIBLIOTECA</span><h2>Rotina completa</h2></div><span className={styles.chartBadge}>Prévia visual</span></div>
-      <div className={styles.libraryShortcuts}><div><Icon name="book" size={20}/><strong>Acervo</strong><small>Cadastro, consulta e situação dos exemplares.</small></div><div><Icon name="users" size={20}/><strong>Alunos</strong><small>Listagem por série e turma e ficha individual.</small></div><div><Icon name="arrow" size={20}/><strong>Empréstimos</strong><small>Aluno, livro e data prevista de devolução.</small></div><div><Icon name="check" size={20}/><strong>Devoluções</strong><small>Registro automático de data e hora e correções auditadas.</small></div><div><Icon name="bell" size={20}/><strong>Avisos</strong><small>Novo aviso e histórico de cada comunicação.</small></div>
-      </div>
-    </section>
-    <div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os bibliotecários possuem contas individuais, mas compartilham o mesmo painel, acervo, empréstimos e notificações. Os dados exibidos aqui ainda são demonstrativos.</span></div>
+    <div className={styles.infoStrip}><Icon name="info" size={18}/><span>Não existe catálogo de livros: o título é informado no momento do empréstimo e fica registrado somente na ficha do aluno.</span></div>
   </div>;
 }
 
 function LibrarianSection({ title }: { title: string }) {
-  const descriptions: Record<string,string> = { "Acervo":"Cadastre livros, consulte títulos e acompanhe a situação dos exemplares.", "Alunos":"Consulte as turmas e séries e abra a ficha individual de cada aluno.", "Empréstimos":"Registre o aluno, o livro emprestado e a data prevista para devolução.", "Devoluções":"Registre a devolução com data e hora automáticas; correções devem preservar o registro original, a alteração e o responsável.", "Avisos":"Registre avisos de devolução e consulte o histórico, inclusive avisos anteriores." };
-  const icon = title === "Acervo" ? "book" : title === "Alunos" ? "users" : title === "Avisos" ? "bell" : title === "Devoluções" ? "check" : "arrow";
-  const sampleRows: Record<string, {head:string[]; rows:string[][]}> = {
-    "Acervo": {head:["LIVRO","AUTOR","IDENTIFICAÇÃO","SITUAÇÃO"],rows:[["O Pequeno Príncipe","Antoine de Saint-Exupéry","Exemplar demonstrativo","Disponível"],["Dom Casmurro","Machado de Assis","Exemplar demonstrativo","Emprestado"],["A Bolsa Amarela","Lygia Bojunga","Exemplar demonstrativo","Disponível"]]},
-    "Alunos": {head:["ALUNO","SÉRIE","TURMA","FICHA"],rows:[["Ana Souza","2º ano","Azul","Consultar"],["Pedro Lima","1º ano","Verde","Consultar"],["Mariana Alves","3º ano","Azul","Consultar"]]},
-    "Empréstimos": {head:["ALUNO","LIVRO","EMPRÉSTIMO","DEVOLUÇÃO PREVISTA"],rows:[["Ana Souza","Dom Casmurro","01/12/2026","08/12/2026"],["Pedro Lima","A Bolsa Amarela","02/12/2026","09/12/2026"],["Mariana Alves","O Pequeno Príncipe","03/12/2026","10/12/2026"]]},
-    "Devoluções": {head:["ALUNO","LIVRO","DEVOLVIDO EM","REGISTRO"],rows:[["Pedro Lima","A Bolsa Amarela","03/12/2026 · 14:20","Original preservado"],["Ana Souza","Outro título","02/12/2026 · 10:05","Sem correção"]]},
-    "Avisos": {head:["ALUNO","LIVRO","AVISO","SITUAÇÃO"],rows:[["Ana Souza","Dom Casmurro","1º aviso · 09/12/2026","Registrado"],["Pedro Lima","Livro demonstrativo","2º aviso · 02/12/2026","Histórico"]]},
+  const students = [
+    { name: "Ana Souza", year: "2º ano do Ensino Médio", className: "2º A", loan: "Dom Casmurro", due: "08/12/2026", status: "Em andamento" },
+    { name: "Pedro Lima", year: "1º ano do Ensino Médio", className: "1º B", loan: "A Bolsa Amarela", due: "09/12/2026", status: "Em andamento" },
+    { name: "Mariana Alves", year: "3º ano do Ensino Médio", className: "3º A", loan: "O Pequeno Príncipe", due: "10/12/2026", status: "Em andamento" },
+  ];
+  const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+  const selected = students.find((student) => student.name === selectedStudent);
+  const descriptions: Record<string,string> = {
+    "Alunos":"Escolha o ano escolar, a turma e o aluno para consultar sua ficha individual.",
+    "Empréstimos":"Consulte os empréstimos registrados nas fichas dos alunos. O título é informado no momento do empréstimo.",
+    "Devoluções":"Acompanhe os livros ainda não devolvidos e registre a devolução na ficha correspondente.",
+    "Avisos":"Registre avisos de devolução e consulte o histórico compartilhado entre os bibliotecários."
   };
-  const data = sampleRows[title];
-  return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DA BIBLIOTECA" title={title} description={descriptions[title]} action={title === "Acervo" ? "Adicionar livro" : title === "Alunos" ? "Cadastrar aluno" : title === "Empréstimos" ? "Novo empréstimo" : title === "Avisos" ? "Registrar aviso" : undefined}/>
-    {title === "Alunos" && <div className={styles.gradeGrid}><div><strong>1º ano</strong><span>Turmas cadastradas</span></div><div><strong>2º ano</strong><span>Turmas cadastradas</span></div><div><strong>3º ano</strong><span>Turmas cadastradas</span></div></div>}
-    {title === "Empréstimos" && <div className={styles.infoStrip}><Icon name="calendar" size={18}/><span>A data prevista de devolução é definida pelo bibliotecário no momento de cada empréstimo.</span></div>}
-    {title === "Devoluções" && <div className={styles.infoStrip}><Icon name="shield" size={18}/><span>O registro guarda a data original, a data corrigida quando houver, quem realizou a correção e o histórico da operação.</span></div>}
-    <div className={styles.panel}><div className={styles.tableHeading}><div><strong>{title} recentes</strong><small>Registros ilustrativos para demonstrar a organização da tela.</small></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr>{data.head.map((h)=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{j===0?<strong>{cell}</strong>:cell}</td>)}</tr>)}</tbody></table></div></div>
-    <div className={styles.infoStrip}><Icon name="info" size={18}/><span>{title === "Avisos" ? "Se o livro continuar sem devolução após um aviso, o bibliotecário poderá registrar outro sem apagar os anteriores. Todos os bibliotecários terão acesso ao histórico." : "Esta é uma prévia de interface. Cadastro, pesquisa, edição e gravação serão conectados ao banco de dados na próxima etapa."}</span></div>
+  if (title === "Alunos" && selected) return <div className={styles.roleContent}>
+    <SectionTitle eyebrow="FICHA INDIVIDUAL DO ALUNO" title={selected.name} description="Dados do aluno e histórico dos empréstimos registrados."/>
+    <div className={styles.studentProfile}><div><small>NOME COMPLETO</small><strong>{selected.name}</strong></div><div><small>ANO ESCOLAR</small><strong>{selected.year}</strong></div><div><small>TURMA</small><strong>{selected.className}</strong></div></div>
+    <section className={styles.panel}><div className={styles.tableHeading}><div><strong>Histórico de empréstimos</strong><small>O nome do livro é registrado nesta ficha, sem catálogo geral.</small></div><span className={styles.chartBadge}>Exemplo</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>LIVRO INFORMADO</th><th>DEVOLUÇÃO PREVISTA</th><th>SITUAÇÃO</th></tr></thead><tbody><tr><td><strong>{selected.loan}</strong></td><td>{selected.due}</td><td><span className={styles.statusActive}>{selected.status}</span></td></tr></tbody></table></div></section>
+    <button type="button" className={styles.secondaryAction} onClick={() => setSelectedStudent(null)}><Icon name="arrowLeft" size={16}/> Voltar para os alunos</button>
+  </div>;
+  const rows = title === "Alunos" ? students.map((student) => [student.name, student.year, student.className]) :
+    title === "Empréstimos" ? students.map((student) => [student.name, student.loan, student.due]) :
+    title === "Devoluções" ? [[ "Pedro Lima", "A Bolsa Amarela", "09/12/2026" ], [ "Ana Souza", "Dom Casmurro", "08/12/2026" ]] :
+    [[ "Ana Souza", "Dom Casmurro", "1º aviso · 02/12/2026" ], [ "Ana Souza", "Dom Casmurro", "2º aviso · 03/12/2026" ]];
+  const headers = title === "Alunos" ? ["ALUNO", "ANO ESCOLAR", "TURMA"] : title === "Empréstimos" ? ["ALUNO", "LIVRO INFORMADO", "DEVOLUÇÃO PREVISTA"] : title === "Devoluções" ? ["ALUNO", "LIVRO", "PRAZO PREVISTO"] : ["ALUNO", "LIVRO", "AVISO REGISTRADO"];
+  return <div className={styles.roleContent}>
+    <SectionTitle eyebrow="GESTÃO DA BIBLIOTECA" title={title} description={descriptions[title]} />
+    {title === "Alunos" && <div className={styles.gradeGrid}><div><strong>Ensino Fundamental</strong><span>6º, 7º, 8º e 9º ano</span></div><div><strong>Ensino Médio</strong><span>1º, 2º e 3º ano</span></div><div><strong>Turmas</strong><span>Definidas pela administração</span></div></div>}
+    {title === "Alunos" && <div className={styles.infoStrip}><Icon name="info" size={18}/><span>As turmas exibidas são exemplos. A lista real deve respeitar os anos e as turmas cadastrados pelo administrador. A ficha do aluno contém apenas nome completo, ano/série e turma.</span></div>}
+    {title === "Empréstimos" && <div className={styles.infoStrip}><Icon name="calendar" size={18}/><span>Para registrar um empréstimo, abra a ficha do aluno e informe o título do livro e a data prevista de devolução.</span></div>}
+    {title === "Avisos" && <div className={styles.infoStrip}><Icon name="bell" size={18}/><span>Se não houver devolução após um aviso, é possível registrar outro. Todos os avisos anteriores permanecem no histórico e ficam visíveis a todos os bibliotecários.</span></div>}
+    <div className={styles.panel}><div className={styles.tableHeading}><div><strong>{title === "Alunos" ? "Alunos por turma" : title === "Empréstimos" ? "Empréstimos registrados" : title === "Devoluções" ? "Devoluções pendentes" : "Histórico de avisos"}</strong><small>Exemplos de interface — não são dados reais.</small></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}{title === "Alunos" && <th>FICHA</th>}</tr></thead><tbody>{rows.map((row,index) => <tr key={index}>{row.map((cell,j) => <td key={j}>{j === 0 ? <strong>{cell}</strong> : cell}</td>)}{title === "Alunos" && <td><button type="button" className={styles.tableAction} onClick={() => setSelectedStudent(row[0])}>Abrir ficha</button></td>}</tr>)}</tbody></table></div></div>
   </div>;
 }
 
@@ -306,6 +344,7 @@ function ActiveRoleContent({ role, menu }: { role: RoleKey; menu: string }) {
   if (role === "admin") {
     if (menu === "Visão geral") return <AdminOverview/>;
     if (menu === "Usuários") return <AdminUsers/>;
+    if (menu === "Turmas") return <AdminClasses/>;
     if (menu === "Espaços") return <AdminSpaces/>;
     if (menu === "Reservas") return <AdminReservations/>;
     if (menu === "Biblioteca") return <AdminLibrary/>;
