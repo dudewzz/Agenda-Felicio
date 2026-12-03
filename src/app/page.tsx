@@ -313,15 +313,6 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <div className={styles.metricGrid}>
-              {currentRole.metrics.map((metric) => (
-                <article className={styles.metricCard} key={metric.label}>
-                  <span className={styles.metricIcon}><Icon name={metric.icon} size={19} /></span>
-                  <span className={styles.metricLabel}>{metric.label}</span><strong>{metric.value}</strong><small>{metric.detail}</small>
-                </article>
-              ))}
-            </div>
-
             <ActiveRoleContent role={selectedRole!} menu={activeMenu} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
