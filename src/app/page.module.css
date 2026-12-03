@@ -1548,4 +1548,4 @@
 .navActive,.slotGrid label.slotSelected,.gradeTabActive { color:#b91c24; background:#fff0f1; border-color:#eab4b8; }
 .calendarDaySelected { background:#c81e29; color:white; }
 .eyebrow,.heroEyebrow { color:#b91c24; }
-input[type=checkbox],input[type=radio] { accent-color:#c81e29; }
+.workspace input[type=checkbox], .workspace input[type=radio] { accent-color:#c81e29; }
