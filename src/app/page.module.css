@@ -1279,7 +1279,7 @@
 }
 
 
-/* Painéis específicos por perfil — Agenda Felício */
+/* Painéis específicos por perfil — Kaavora */
 .roleContent { display:grid; gap:18px; animation:contentIn .28s ease both; }
 @keyframes contentIn { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:translateY(0) } }
 .sectionTitle { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin:4px 0 2px; }
@@ -1535,6 +1535,8 @@
 .attentionItem:hover { background:#f6f9ff; }
 
 /* Identidade institucional */
-.brandMark, .loginBrand .brandMark { background: #fff url('/logo-escola.svg') center / contain no-repeat; flex-shrink: 0; border-radius: 8px; }
+.brandMark, .loginBrand .brandMark { background: #fff url('/kaavora-logo.svg') center / contain no-repeat; flex-shrink: 0; border-radius: 8px; }
 .loginBrandPanel { background: radial-gradient(circle at 12% 82%,rgba(255,255,255,.12),transparent 19rem),linear-gradient(150deg,#303080,#202060 58%,#151542); }
 .loginSubmit { background: linear-gradient(100deg,#202060,#414195); }
+
+.brandMark, .loginBrand .brandMark { background-color:#000; }
