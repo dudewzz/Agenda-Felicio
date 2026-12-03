@@ -18,8 +18,8 @@ const roles: Record<RoleKey, {
 }> = {
   admin: {
     name: "Administrador",
-    shortName: "Administração",
-    eyebrow: "GESTÃO DO SISTEMA",
+    shortName: "Direção escolar",
+    eyebrow: "GESTÃO DA DIREÇÃO",
     icon: "settings",
     menu: [
       { label: "Visão geral", icon: "grid", description: "Resumo da plataforma e seus principais módulos." },
@@ -101,21 +101,27 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return <svg {...common}>{paths[name] ?? paths.grid}</svg>;
 }
 
-function CalendarPanel() {
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [selectedDay, setSelectedDay] = useState(new Date().getDate());
+const demoBookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
+function calendarDate(year:number,month:number,day:number) { return [year,String(month+1).padStart(2,"0"),String(day).padStart(2,"0")].join("-"); }
+
+function CalendarPanel({space="Todos os espaços",onDateChange,initialDate}:{space?:string;onDateChange?:(date:string)=>void;initialDate?:string} = {}) {
+  const [month, setMonth] = useState(() => { const d=initialDate?new Date(initialDate+"T12:00:00"):new Date();return new Date(d.getFullYear(),d.getMonth(),1); });
+  const [selectedDay, setSelectedDay] = useState(() => initialDate?new Date(initialDate+"T12:00:00").getDate():new Date().getDate());
   const monthLabel = month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const occupiedDays = [4, 8, 10, 15, 18, 22, 26];
+  const bookings=demoBookings.filter(item=>space==="Todos os espaços"||item.space===space);
+  const occupiedDays=bookings.filter(item=>item.date.startsWith(calendarDate(month.getFullYear(),month.getMonth(),1).slice(0,7)+"-")).map(item=>Number(item.date.slice(-2)));
   const cells = [...Array(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
   const selectedDate = new Date(month.getFullYear(), month.getMonth(), selectedDay);
   const formattedSelectedDate = selectedDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" });
+  const selectedBookings=bookings.filter(item=>item.date===calendarDate(month.getFullYear(),month.getMonth(),selectedDay));
 
   function changeMonth(direction: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + direction, 1);
     setMonth(next);
     setSelectedDay(1);
+    onDateChange?.(calendarDate(next.getFullYear(),next.getMonth(),1));
   }
 
   return (
@@ -134,7 +140,8 @@ function CalendarPanel() {
           <button
             key={day}
             className={`${styles.calendarDay} ${selectedDay === day ? styles.calendarDaySelected : ""}`}
-            onClick={() => setSelectedDay(day)}
+            onClick={() => {setSelectedDay(day);onDateChange?.(calendarDate(month.getFullYear(),month.getMonth(),day));}}
+            aria-pressed={selectedDay===day}
             aria-label={`Selecionar dia ${day}`}
           >
             {day}
@@ -150,6 +157,7 @@ function CalendarPanel() {
         <div><span className={styles.eyebrow}>DATA SELECIONADA</span><strong>{formattedSelectedDate}</strong></div>
         <span className={styles.previewTag}>Prévia visual</span>
       </div>
+      {selectedBookings.length>0&&<div className={styles.availabilityList}>{selectedBookings.map(item=><article className={styles.availabilityCard} key={item.date+item.time+item.space}><div className={styles.availabilityTime}><strong>{item.time}</strong></div><div className={styles.availabilityDetails}><strong>{item.teacher}</strong><span>{item.space}</span><small>{item.purpose}</small></div></article>)}</div>}
     </section>
   );
 }
@@ -236,10 +244,8 @@ function TeacherReservations({title}:{title:string}) {
 }
 
 function TeacherAvailability() {
- const [date,setDate]=useState("2026-12-04"),[space,setSpace]=useState("Todos os espaços");
- const bookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
- const visible=bookings.filter(item=>item.date===date&&(space==="Todos os espaços"||item.space===space));
- return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Selecione data e espaço. A agenda só aparece quando há reserva no período."/><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>CONSULTAR A AGENDA</span><h2>Filtros</h2></div></div><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Espaço<select value={space} onChange={e=>setSpace(e.target.value)}><option>Todos os espaços</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label></div></section>{visible.length>0&&<section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA POR ESPAÇO</span><h2>Agendamentos do dia</h2></div></div><div className={styles.availabilityList}>{visible.map(item=><article className={styles.availabilityCard} key={item.time+item.space}><div className={styles.availabilityTime}><strong>{item.time}</strong><span className={styles.statusPending}>Ocupado</span></div><div className={styles.availabilityDetails}><strong>{item.space}</strong><span>Professor: {item.teacher}</span><small>Finalidade: {item.purpose}</small></div></article>)}</div></section>}</div>;
+ const [space,setSpace]=useState("Todos os espaços");
+ return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Escolha o espaço e selecione um dia no calendário para consultar as reservas."/><div className={styles.inlineEditor}><label>Espaço escolar<select value={space} onChange={e=>setSpace(e.target.value)}><option>Todos os espaços</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option><option>Biblioteca</option></select></label></div><CalendarPanel space={space}/></div>;
 }
 
 function LibrarianOverview({setActiveMenu}:{setActiveMenu:(menu:string)=>void}) {
@@ -375,7 +381,7 @@ export default function Home() {
         <div className={styles.profileChooser}>
           <span className={styles.profileLabel}>SELECIONE SEU PERFIL</span>
           <button type="button" className={`${styles.profileOption} ${selectedRole === "admin" ? styles.profileOptionActive : ""}`} onClick={() => { setSelectedRole("admin"); setActiveMenu("Visão geral"); }}>
-            <span className={styles.profileIcon}><Icon name="settings" size={21} /></span><span><strong>Administrador</strong><small>Gestão da plataforma</small></span><Icon name="chevron" size={17} />
+            <span className={styles.profileIcon}><Icon name="settings" size={21} /></span><span><strong>Administrador</strong><small>Direção escolar</small></span><Icon name="chevron" size={17} />
           </button>
           <button type="button" className={`${styles.profileOption} ${selectedRole === "librarian" ? styles.profileOptionActive : ""}`} onClick={() => { setSelectedRole("librarian"); setActiveMenu("Visão geral"); }}>
             <span className={styles.profileIcon}><Icon name="book" size={21} /></span><span><strong>Bibliotecário</strong><small>Gestão da biblioteca</small></span><Icon name="chevron" size={17} />
