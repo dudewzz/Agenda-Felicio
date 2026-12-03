@@ -154,6 +154,104 @@ function CalendarPanel() {
   );
 }
 
+
+function SectionTitle({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: string }) {
+  return <div className={styles.sectionTitle}><div><span className={styles.eyebrow}>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>{action && <button className={styles.primaryAction} type="button"><Icon name="plus" size={16}/>{action}</button>}</div>;
+}
+
+function AdminOverview() {
+  const bars = [38, 54, 46, 72, 61, 88, 68];
+  return <div className={styles.roleContent}>
+    <div className={styles.adminStats}>
+      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>128</strong><span>Exemplo ilustrativo</span></article>
+      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>46</strong><span>Exemplo ilustrativo</span></article>
+      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>08</strong><span>Exemplo ilustrativo</span></article>
+      <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>32</strong><span>Exemplo ilustrativo</span></article>
+    </div>
+    <div className={styles.adminAnalytics}>
+      <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>MOVIMENTAÇÃO DA PLATAFORMA</span><h2>Acessos ao longo da semana</h2></div><span className={styles.chartBadge}>Demonstração</span></div>
+        <div className={styles.chartSummary}><strong>342</strong><span>acessos ilustrativos nesta semana</span></div>
+        <div className={styles.barChart} role="img" aria-label="Gráfico demonstrativo de acessos de segunda a domingo">{bars.map((height, index) => <div className={styles.barColumn} key={index}><div className={styles.barTrack}><i style={{height: height + "%"}}/></div><span>{["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][index]}</span></div>)}</div>
+        <p className={styles.chartFootnote}>Os valores são fictícios e serão substituídos por métricas reais quando a plataforma registrar acessos.</p>
+      </section>
+      <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div>
+        <ul className={styles.activityList}>
+          <li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li>
+          <li><span className={styles.activityDot mint}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li>
+          <li><span className={styles.activityDot violet}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li>
+        </ul>
+      </section>
+    </div>
+    <div className={styles.adminBottomGrid}>
+      <section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}><div><span>Professores</span><strong>74</strong><i><b style={{width:"58%"}}/></i></div><div><span>Alunos</span><strong>48</strong><i><b style={{width:"38%"}}/></i></div><div><span>Bibliotecários</span><strong>06</strong><i><b style={{width:"18%"}}/></i></div></div><small className={styles.demoCaption}>Números ilustrativos para apresentação do layout.</small></section>
+      <section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Pontos para acompanhar</h2><div className={styles.attentionItem}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>Consulte conflitos e próximos horários.</small></span><Icon name="chevron" size={15}/></div><div className={styles.attentionItem}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>Acompanhe devoluções pendentes.</small></span><Icon name="chevron" size={15}/></div></section>
+    </div>
+  </div>;
+}
+
+function AdminUsers() {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DE ACESSO" title="Usuários" description="Organize as contas e os perfis que utilizam a Agenda Felício." action="Novo usuário"/><div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input aria-label="Buscar usuário" placeholder="Buscar por nome ou usuário"/></div><span className={styles.filterChip}>Todos os perfis⌄</span><span className={styles.filterChip}>Todos os status⌄</span></div><div className={styles.panel}><div className={styles.tableHeading}><div><strong>Contas da plataforma</strong><small>Exemplos de registros — ainda não são dados reais</small></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>ACESSO</th></tr></thead><tbody><tr><td><strong>Maria Oliveira</strong><small>maria.oliveira</small></td><td>Professor</td><td><span className={styles.statusActive}>Ativo</span></td><td>Conta individual</td></tr><tr><td><strong>João Santos</strong><small>joao.santos</small></td><td>Bibliotecário</td><td><span className={styles.statusActive}>Ativo</span></td><td>Conta individual</td></tr><tr><td><strong>Ana Costa</strong><small>ana.costa</small></td><td>Professor</td><td><span className={styles.statusPending}>Troca de senha</span></td><td>Primeiro acesso</td></tr></tbody></table></div></div><div className={styles.infoStrip}><Icon name="lock" size={18}/><span>As contas de professores e bibliotecários serão individuais, criadas pelo administrador e com troca obrigatória da senha inicial.</span></div></div>;
+}
+
+function AdminSpaces() {
+  const spaces = [{name:"Sala de informática",type:"Tecnologia",icon:"monitor",status:"Ativo",capacity:"30 pessoas"},{name:"Sala de vídeo",type:"Multimídia",icon:"presentation",status:"Ativo",capacity:"35 pessoas"},{name:"Laboratório de ciências",type:"Ciências",icon:"flask",status:"Ativo",capacity:"28 pessoas"},{name:"Biblioteca",type:"Leitura",icon:"book",status:"Ativo",capacity:"40 pessoas"}];
+  return <div className={styles.roleContent}><SectionTitle eyebrow="ESTRUTURA ESCOLAR" title="Espaços" description="Gerencie os ambientes disponíveis para agendamento na escola." action="Adicionar espaço"/><div className={styles.spaceGrid}>{spaces.map((space)=><article className={styles.spaceCard} key={space.name}><span className={styles.spaceIcon}><Icon name={space.icon} size={22}/></span><span className={styles.statusActive}>{space.status}</span><h3>{space.name}</h3><p>{space.type} · {space.capacity}</p><div><span>Disponibilidade</span><strong>Configuração pendente</strong></div></article>)}</div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os espaços e horários exibidos são exemplos de interface. A configuração real será cadastrada pelo administrador.</span></div></div>;
+}
+
+function AdminReservations() {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="AGENDA ESCOLAR" title="Reservas" description="Acompanhe os agendamentos dos espaços em um único lugar."/><div className={styles.reservationSummary}><div><small>HOJE</small><strong>04</strong><span>reservas ilustrativas</span></div><div><small>PRÓXIMOS 7 DIAS</small><strong>18</strong><span>reservas ilustrativas</span></div><div><small>ESPAÇOS UTILIZADOS</small><strong>03</strong><span>exemplo demonstrativo</span></div></div><div className={styles.panel}><div className={styles.tableHeading}><div><strong>Agendamentos recentes</strong><small>Dados fictícios para demonstrar a organização</small></div><span className={styles.chartBadge}>Demonstração</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ESPAÇO</th><th>RESPONSÁVEL</th><th>DATA</th><th>HORÁRIO</th><th>SITUAÇÃO</th></tr></thead><tbody><tr><td><strong>Sala de vídeo</strong></td><td>Maria Oliveira</td><td>04/12/2026</td><td>08:00–09:40</td><td><span className={styles.statusActive}>Confirmada</span></td></tr><tr><td><strong>Sala de informática</strong></td><td>João Pereira</td><td>04/12/2026</td><td>10:00–11:40</td><td><span className={styles.statusPending}>Pendente</span></td></tr><tr><td><strong>Laboratório</strong></td><td>Ana Costa</td><td>05/12/2026</td><td>13:00–14:40</td><td><span className={styles.statusActive}>Confirmada</span></td></tr></tbody></table></div></div></div>;
+}
+
+function AdminLibrary() {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="ACOMPANHAMENTO DA BIBLIOTECA" title="Biblioteca" description="Visão administrativa dos empréstimos, devoluções e avisos."/><div className={styles.adminStats}><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>LIVROS CADASTRADOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><span>Sem banco conectado</span></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES PENDENTES</small><strong>—</strong><span>Sem banco conectado</span></article></div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os indicadores reais aparecerão quando o módulo de biblioteca e o banco de dados forem implementados.</span></div></div>;
+}
+
+function AdminSettings() {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="CONTROLE DA PLATAFORMA" title="Configurações" description="Consulte as áreas de configuração geral do sistema."/><div className={styles.settingsGrid}><article className={styles.settingCard}><span><Icon name="users" size={20}/></span><div><strong>Contas e permissões</strong><p>Perfis, criação de contas e regras de acesso.</p></div><Icon name="chevron" size={17}/></article><article className={styles.settingCard}><span><Icon name="calendar" size={20}/></span><div><strong>Regras de agendamento</strong><p>Antecedência, horários e funcionamento dos espaços.</p></div><Icon name="chevron" size={17}/></article><article className={styles.settingCard}><span><Icon name="bell" size={20}/></span><div><strong>Notificações</strong><p>Preferências e avisos administrativos.</p></div><Icon name="chevron" size={17}/></article><article className={styles.settingCard}><span><Icon name="shield" size={20}/></span><div><strong>Segurança e auditoria</strong><p>Histórico de ações e controles de segurança.</p></div><Icon name="chevron" size={17}/></article></div></div>;
+}
+
+function TeacherOverview() {
+  return <div className={styles.roleContent}><div className={styles.teacherWelcome}><div><span className={styles.eyebrow}>SUA ROTINA ESCOLAR</span><h2>Organize suas próximas atividades.</h2><p>Consulte a agenda e encontre o melhor horário para utilizar os espaços.</p></div><span className={styles.teacherIllustration}><Icon name="calendar" size={38}/></span></div><div className={styles.teacherQuickGrid}><article><span><Icon name="calendar" size={19}/></span><small>MINHAS RESERVAS</small><strong>—</strong><p>Dados disponíveis após conexão</p></article><article><span><Icon name="clock" size={19}/></span><small>PRÓXIMA RESERVA</small><strong>—</strong><p>Nenhum agendamento conectado</p></article><article><span><Icon name="building" size={19}/></span><small>ESPAÇOS</small><strong>Consultar</strong><p>Veja os horários disponíveis</p></article></div><div className={styles.teacherBottomGrid}><CalendarPanel/><section className={styles.panel}><span className={styles.eyebrow}>ACESSO RÁPIDO</span><h2>O que você deseja fazer?</h2><button className={styles.quickAction}><Icon name="plus" size={18}/><span><strong>Solicitar uma reserva</strong><small>Escolha o espaço, a data e o horário.</small></span><Icon name="chevron" size={16}/></button><button className={styles.quickAction}><Icon name="clock" size={18}/><span><strong>Consultar disponibilidade</strong><small>Confira os horários ocupados e livres.</small></span><Icon name="chevron" size={16}/></button></section></div></div>;
+}
+
+function TeacherReservations({ title }: { title: string }) {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO DE ESPAÇOS" title={title} description={title === "Nova reserva" ? "A solicitação será conectada ao calendário e às regras de disponibilidade." : "Consulte seus agendamentos e acompanhe cada solicitação."} action={title === "Nova reserva" ? undefined : undefined}/>{title === "Nova reserva" ? <div className={styles.bookingForm}><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Prévia do formulário. O envio de reservas será habilitado após a implementação das regras e do banco de dados.</span></div><label>Espaço escolar<select defaultValue=""><option value="" disabled>Selecione um espaço</option><option>Sala de informática</option><option>Sala de vídeo</option><option>Laboratório de ciências</option></select></label><div className={styles.formTwoColumns}><label>Data<input type="date"/></label><label>Horário<select defaultValue=""><option value="" disabled>Selecione um horário</option><option>08:00–09:40</option><option>10:00–11:40</option><option>13:00–14:40</option></select></label></div><label>Finalidade<textarea rows={3} placeholder="Descreva brevemente a atividade."/></label><button type="button" className={styles.primaryAction} disabled>Enviar solicitação (em breve)</button></div> : <div className={styles.panel}><div className={styles.tableHeading}><div><strong>{title}</strong><small>Os registros serão exibidos após a conexão com o banco.</small></div><span className={styles.chartBadge}>Sem dados reais</span></div><div className={styles.emptyState}><span className={styles.emptyIcon}><Icon name="calendar" size={26}/></span><h3>Nenhuma reserva conectada</h3><p>Quando o módulo de agendamento estiver integrado, suas solicitações aparecerão aqui.</p></div></div>}</div>;
+}
+
+function TeacherAvailability() {
+  return <div className={styles.roleContent}><SectionTitle eyebrow="CONSULTA DE HORÁRIOS" title="Disponibilidade" description="Confira a ocupação dos espaços antes de solicitar uma reserva."/><div className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>AGENDA DOS ESPAÇOS</span><h2>Calendário de disponibilidade</h2></div><span className={styles.chartBadge}>Prévia</span></div><CalendarPanel/><div className={styles.availabilityLegend}><span><i className={styles.legendOccupied}/> Horário ocupado</span><span><i className={styles.legendSelected}/> Data selecionada</span><span><i className={styles.legendFree}/> Disponibilidade a consultar</span></div></div></div>;
+}
+
+function LibrarianOverview() {
+  return <div className={styles.roleContent}><div className={styles.libraryWelcome}><div><span className={styles.eyebrow}>BIBLIOTECA ESCOLAR</span><h2>Gestão do acervo e circulação.</h2><p>Tenha uma visão rápida dos empréstimos, devoluções e avisos.</p></div><span><Icon name="book" size={39}/></span></div><div className={styles.libraryStats}><article><span><Icon name="book" size={19}/></span><small>ACERVO</small><strong>—</strong><p>Livros cadastrados</p></article><article><span><Icon name="arrow" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>—</strong><p>Em andamento</p></article><article><span><Icon name="clock" size={19}/></span><small>DEVOLUÇÕES PENDENTES</small><strong>—</strong><p>Acompanhar prazos</p></article><article><span><Icon name="bell" size={19}/></span><small>AVISOS</small><strong>—</strong><p>Histórico compartilhado</p></article></div><div className={styles.panel}><span className={styles.eyebrow}>ROTINA DA BIBLIOTECA</span><h2>Atalhos de trabalho</h2><div className={styles.libraryShortcuts}><div><Icon name="book" size={20}/><strong>Consultar acervo</strong><small>Localize e organize livros.</small></div><div><Icon name="plus" size={20}/><strong>Registrar empréstimo</strong><small>Vincule livro e aluno.</small></div><div><Icon name="check" size={20}/><strong>Registrar devolução</strong><small>Atualize a situação do livro.</small></div><div><Icon name="bell" size={20}/><strong>Registrar aviso</strong><small>Mantenha o histórico de avisos.</small></div></div></div></div>;
+}
+
+function LibrarianSection({ title }: { title: string }) {
+  const descriptions: Record<string,string> = { "Acervo":"Cadastro, consulta e organização dos livros disponíveis na biblioteca.", "Alunos":"Cadastro e consulta de alunos por nome completo, série e turma.", "Empréstimos":"Registre empréstimos e acompanhe as datas previstas para devolução.", "Devoluções":"Registre a devolução com data e horário, mantendo o histórico de correções.", "Avisos":"Registre novos avisos e consulte o histórico compartilhado entre bibliotecários." };
+  const icon = title === "Acervo" ? "book" : title === "Alunos" ? "users" : title === "Avisos" ? "bell" : title === "Devoluções" ? "check" : "arrow";
+  return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DA BIBLIOTECA" title={title} description={descriptions[title]}/><div className={styles.panel}><div className={styles.emptyState}><span className={styles.emptyIcon}><Icon name={icon} size={27}/></span><h3>Módulo preparado para implementação</h3><p>{descriptions[title]} A interface está organizada; operações, registros e histórico serão conectados ao banco de dados na próxima etapa.</p></div></div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os bibliotecários terão contas individuais e compartilharão o mesmo painel e as notificações da biblioteca.</span></div></div>;
+}
+
+function ActiveRoleContent({ role, menu }: { role: RoleKey; menu: string }) {
+  if (role === "admin") {
+    if (menu === "Visão geral") return <AdminOverview/>;
+    if (menu === "Usuários") return <AdminUsers/>;
+    if (menu === "Espaços") return <AdminSpaces/>;
+    if (menu === "Reservas") return <AdminReservations/>;
+    if (menu === "Biblioteca") return <AdminLibrary/>;
+    return <AdminSettings/>;
+  }
+  if (role === "teacher") {
+    if (menu === "Visão geral") return <TeacherOverview/>;
+    if (menu === "Disponibilidade") return <TeacherAvailability/>;
+    return <TeacherReservations title={menu}/>;
+  }
+  if (menu === "Visão geral") return <LibrarianOverview/>;
+  return <LibrarianSection title={menu}/>;
+}
+
 export default function Home() {
   const [selectedRole, setSelectedRole] = useState<RoleKey | null>(null);
   const [activeMenu, setActiveMenu] = useState("Visão geral");
@@ -224,27 +322,7 @@ export default function Home() {
               ))}
             </div>
 
-            {activeMenu === "Visão geral" ? (
-              <div className={styles.dashboardGrid}>
-                <CalendarPanel />
-                <aside className={styles.sidePanels}>
-                  <section className={styles.panel}>
-                    <span className={styles.eyebrow}>ACOMPANHAMENTO</span><h2>Resumo da área</h2>
-                    <ul className={styles.nextList}>
-                      <li><span><Icon name="calendar" size={15} /></span><div><strong>Agenda escolar</strong><small>Consulte os dias com reservas</small></div></li>
-                      <li><span><Icon name="clock" size={15} /></span><div><strong>Horários</strong><small>Visualização de disponibilidade</small></div></li>
-                      <li><span><Icon name="sparkle" size={15} /></span><div><strong>Atalhos</strong><small>Acesse as opções pelo menu lateral</small></div></li>
-                    </ul>
-                  </section>
-                  <section className={styles.tipCard}><Icon name="lock" size={19} /><div><strong>Seu espaço de trabalho</strong><p>As informações exibidas serão definidas pelas permissões do seu perfil.</p></div></section>
-                </aside>
-              </div>
-            ) : (
-              <section className={styles.panel}>
-                <div className={styles.panelHeading}><div><span className={styles.eyebrow}>ÁREA DE TRABALHO</span><h2>{activeMenu}</h2></div></div>
-                <div className={styles.emptyState}><span className={styles.emptyIcon}><Icon name={activeItem.icon} size={27} /></span><h3>Esta área será desenvolvida na próxima etapa</h3><p>{activeItem.description} Estamos preparando a interface antes de conectar as funções reais.</p></div>
-              </section>
-            )}
+            <ActiveRoleContent role={selectedRole} menu={activeMenu} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
