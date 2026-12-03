@@ -241,11 +241,12 @@ function LibrarianOverview({setActiveMenu}:{setActiveMenu:(menu:string)=>void}) 
 }
 
 function LibrarianSection({title}:{title:string}) {
- const records=[{name:"Ana Souza",year:"2º ano do Ensino Médio",grade:"2º ano",className:"2º A",book:"Dom Casmurro",loanDate:"25/11/2026",dueDate:"02/12/2026"},{name:"Pedro Lima",year:"1º ano do Ensino Médio",grade:"1º ano",className:"1º B",book:"A Bolsa Amarela",loanDate:"01/12/2026",dueDate:"09/12/2026"},{name:"Mariana Alves",year:"3º ano do Ensino Médio",grade:"3º ano",className:"3º A",book:"O Pequeno Príncipe",loanDate:"02/12/2026",dueDate:"10/12/2026"}];
+ const records=[{name:"Lucas Almeida",year:"6º ano do Ensino Fundamental",grade:"6º ano",className:"6º A",book:"O Menino Maluquinho",loanDate:"26/11/2026",dueDate:"11/12/2026"},{name:"Ana Souza",year:"2º ano do Ensino Médio",grade:"2º ano",className:"2º A",book:"Dom Casmurro",loanDate:"25/11/2026",dueDate:"02/12/2026"},{name:"Pedro Lima",year:"1º ano do Ensino Médio",grade:"1º ano",className:"1º B",book:"A Bolsa Amarela",loanDate:"01/12/2026",dueDate:"09/12/2026"},{name:"Mariana Alves",year:"3º ano do Ensino Médio",grade:"3º ano",className:"3º A",book:"O Pequeno Príncipe",loanDate:"02/12/2026",dueDate:"10/12/2026"}];
  const [search,setSearch]=useState(""),[grade,setGrade]=useState("Todos os anos"),[className,setClassName]=useState("Todas as turmas"),[selected,setSelected]=useState<string|null>(null),[sent,setSent]=useState<string[]>([]);
  const [selectedYearTab,setSelectedYearTab]=useState("Ensino Fundamental");
- const classes=Array.from(new Set(records.filter(r=>grade==="Todos os anos"||r.grade===grade).map(r=>r.className)));
- const filtered=records.filter(r=>(r.name+" "+r.book+" "+r.className).toLowerCase().includes(search.toLowerCase())&&(grade==="Todos os anos"||r.grade===grade)&&(className==="Todas as turmas"||r.className===className));
+ const scopedRecords=title==="Alunos"?records.filter(r=>selectedYearTab==="Ensino Fundamental"?["6º ano","7º ano","8º ano","9º ano"].includes(r.grade):["1º ano","2º ano","3º ano"].includes(r.grade)):records;
+ const classes=Array.from(new Set(scopedRecords.filter(r=>grade==="Todos os anos"||r.grade===grade).map(r=>r.className)));
+ const filtered=scopedRecords.filter(r=>(r.name+" "+r.book+" "+r.className).toLowerCase().includes(search.toLowerCase())&&(grade==="Todos os anos"||r.grade===grade)&&(className==="Todas as turmas"||r.className===className));
  const overdue=records.filter(r=>{const [d,m,y]=r.dueDate.split("/").map(Number);return new Date(y,m-1,d)<new Date();});
  const current=records.find(r=>r.name===selected);
  const description:Record<string,string>={"Alunos":"Filtre por etapa, ano e turma, pesquise pelo nome e abra a ficha individual.","Empréstimos":"Consulte quem retirou cada livro e em qual data.","Devoluções":"Acompanhe a data prevista de devolução de cada empréstimo ativo.","Avisos":"Somente alunos com devolução vencida aparecem aqui. Registre quando o aviso for enviado."};
