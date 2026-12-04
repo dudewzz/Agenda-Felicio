@@ -29,6 +29,7 @@ test('professor cria reserva pendente, bloqueia conflito e cancela com justifica
  await expect(dialog.getByRole('button',{name:'Cancelar reserva'})).toBeDisabled();
  await dialog.getByLabel(/Justificativa do cancelamento/).fill('Teste de cancelamento CI');
  await dialog.getByRole('button',{name:'Cancelar reserva'}).click();
+ await expect(row).toHaveCount(0);
  await nav(page,'Histórico').click();
  await expect(page.getByRole('row').filter({hasText:'Atividade CI'})).toContainText('Teste de cancelamento CI');
 });

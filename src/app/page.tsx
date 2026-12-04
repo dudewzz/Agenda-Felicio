@@ -110,7 +110,7 @@ const demoBookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de infor
 type BookingStatus = "Pendente" | "Confirmada" | "Recusada" | "Cancelada" | "Utilizada" | "Não utilizada";
 type AccessEvent={id:string;at:string;role:RoleKey};
 type BookingActor = {role:RoleKey;name:string;title?:string};
-type Booking = {createdBy?:BookingActor; actions?:{actor:BookingActor;status:BookingStatus;at:string;reason?:string}[];id:string; date:string; time:string; space:string; teacher:string; purpose:string; status:BookingStatus; rejectionReason?:string; cancellationReason?:string; cancelledBy?:BookingActor; closedAt?:string};
+type Booking = {calendarOnly?:boolean;createdBy?:BookingActor; actions?:{actor:BookingActor;status:BookingStatus;at:string;reason?:string}[];id:string; date:string; time:string; space:string; teacher:string; purpose:string; status:BookingStatus; rejectionReason?:string; cancellationReason?:string; cancelledBy?:BookingActor; closedAt?:string};
 const initialBookings:Booking[]=demoBookings.map((item,index)=>({...item,id:"demo-"+index,status:"Confirmada"}));
 const schoolSlots=["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"];
 const blocksSlot=(b:Booking)=>b.status==="Pendente"||b.status==="Confirmada"||b.status==="Utilizada"||b.status==="Não utilizada";
@@ -120,8 +120,8 @@ const slotPassed=(date:string,time:string)=>date<todayKey()||(date===todayKey()&
 const displayDate=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("pt-BR");
 const sameTeacher=(a:string,b:string)=>a.trim().toLocaleLowerCase("pt-BR")===b.trim().toLocaleLowerCase("pt-BR");
 type LibraryCancellation={loanId?:string;reason?:string;id:string;name:string;book:string;loanDate:string;by:string;at:string};
-type Staff={name:string;role:string;status:string;access:string};
-type SchoolSpace={name:string;type:string;capacity:string};
+type Staff={id?:string;name:string;role:string;status:string;access:string};
+type SchoolSpace={id?:string;name:string;type:string;capacity:string};
 type ClassMap=Record<string,string[]>;
 const initialStaff:Staff[]=[{name:"Maria Oliveira",role:"Professor",status:"Ativo",access:"Conta individual"},{name:"João Santos",role:"Bibliotecário",status:"Ativo",access:"Conta individual"},{name:"Ana Costa",role:"Professor",status:"Troca de senha",access:"Primeiro acesso"}];
 const initialClasses:ClassMap={"6º ano":["6º A","6º B"],"7º ano":["7º A"],"8º ano":[],"9º ano":[],"1º ano":["1º A","1º B"],"2º ano":["2º A"],"3º ano":["3º A"]};
@@ -141,15 +141,15 @@ const defaultSettings:SchoolSettings={slots:[...schoolSlots],opens:"07:00",close
 function permitted(settings:SchoolSettings,date:string,slot:string){const day=new Date(date+"T12:00:00").getDay();return day>=1&&day<=(settings.saturday?6:5)&&settings.slots.includes(slot)&&slot.slice(0,5)>=settings.opens&&slot.slice(-5)<=settings.closes;}
 function readSettings(value:unknown):SchoolSettings{if(!value||typeof value!=="object")return defaultSettings;const x=value as Partial<SchoolSettings>;return {slots:Array.isArray(x.slots)?schoolSlots.filter(t=>x.slots!.includes(t)):defaultSettings.slots,opens:typeof x.opens==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.opens)?x.opens:defaultSettings.opens,closes:typeof x.closes==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.closes)?x.closes:defaultSettings.closes,saturday:x.saturday===true,loanDays:Number.isInteger(x.loanDays)&&x.loanDays!>=1&&x.loanDays!<=365?x.loanDays!:7};}
 type YearClosure={year:number;at:string;by:string;promoted:number;retained:number;graduated:number};
-type ReservationProps=ManagementProps & {authToken?:string;directorAccess?:boolean;schoolYear:number;yearHistory:YearClosure[];onYearClose:(year:number,destinations:Record<string,string>)=>string|null;settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
-function BookingTable({items,onStatus,admin=false,history=false,delegate=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus,reason?:string)=>void;admin?:boolean;history?:boolean;delegate?:boolean}) {
+type ReservationProps=ManagementProps & {libraryWrite:(operation:string,args:object)=>Promise<boolean>;classIds:Map<string,string>;studentIds:Map<string,string>;authToken?:string;directorAccess?:boolean;schoolYear:number;yearHistory:YearClosure[];onYearClose:(year:number,destinations:Record<string,string>)=>string|null;settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>Promise<boolean>; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
+function BookingTable({items,onStatus,admin=false,history=false,delegate=false,canApprove=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus,reason?:string)=>void;admin?:boolean;history?:boolean;delegate?:boolean;canApprove?:boolean}) {
  const [pendingCancel,setPendingCancel]=useState<Booking|null>(null);
  const [rejecting,setRejecting]=useState(false);
  const [reason,setReason]=useState("");
  const dialogRef=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(pendingCancel&&dialogRef.current&&!dialogRef.current.open)dialogRef.current.showModal();},[pendingCancel]);
  function closeCancel(){dialogRef.current?.close();setPendingCancel(null);}
- return <div className={styles.panel}><div className={styles.tableHeading}><strong>{history?"Histórico de reservas":admin?"Solicitações e reservas":"Minhas reservas"}</strong><span className={styles.filterChip}>{items.length} registros</span></div>{items.length===0?<div className={styles.emptyState}><h3>Nenhuma reserva registrada</h3></div>:<div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ESPAÇO / FINALIDADE</th>{(admin||delegate)&&<th>PROFESSOR</th>}<th>DATA</th><th>HORÁRIO</th><th>SITUAÇÃO</th>{history?<th>RESPONSÁVEL PELA AÇÃO</th>:<th>AÇÕES</th>}</tr></thead><tbody>{[...items].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(b=><tr key={b.id}><td><strong>{b.space}</strong><small>{b.purpose}</small>{b.createdBy&&<small>Registrada por: {b.createdBy.name} · {b.createdBy.title||roles[b.createdBy.role].shortName}</small>}{b.actions?.filter((a,i)=>!(i===0&&b.createdBy&&a.actor.name===b.createdBy.name&&a.actor.role===b.createdBy.role)&&!(history&&b.cancelledBy&&a.status===b.status&&a.actor.name===b.cancelledBy.name&&a.actor.role===b.cancelledBy.role)).map((a,i)=><small key={i}>{a.status} por {a.actor.name} · {a.actor.title||roles[a.actor.role].shortName} · {new Date(a.at).toLocaleString("pt-BR")}</small>)}{(b.status==="Recusada"||b.status==="Cancelada")&&<div style={{whiteSpace:"normal",maxWidth:340,marginTop:8,overflowWrap:"anywhere"}}><strong>{b.status==="Recusada"?"Justificativa da recusa":"Justificativa do cancelamento"}</strong><span>{(b.status==="Recusada"?b.rejectionReason:b.cancellationReason)||"Não registrada na versão anterior."}</span></div>}</td>{(admin||delegate)&&<td>{b.teacher}</td>}<td>{displayDate(b.date)}</td><td>{b.time}</td><td><span className={b.status==="Confirmada"||b.status==="Utilizada"?styles.statusActive:styles.statusPending}>{b.status}</span></td><td>{history?<div>{b.cancelledBy?`${b.cancelledBy.name} · ${b.cancelledBy.title||(b.cancelledBy.role==="admin"?"Direção":b.cancelledBy.role==="teacher"?"Professor":"Biblioteca")}`:"Responsável não registrado"}{b.closedAt&&<small>{new Date(b.closedAt).toLocaleString("pt-BR")}</small>}</div>:<div className={styles.editorActions}>{admin&&b.status==="Pendente"&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Confirmada")}>Aprovar</button><button className={styles.dangerAction} onClick={()=>{setRejecting(true);setReason("");setPendingCancel(b);}}>Recusar</button></>}{(b.status==="Pendente"||b.status==="Confirmada")&&b.date>=todayKey()&&<button className={styles.secondaryAction} onClick={()=>{setRejecting(false);setReason("");setPendingCancel(b);}}>Cancelar</button>}{!delegate&&b.status==="Confirmada"&&b.date<todayKey()&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Utilizada")}>Utilizada</button><button className={styles.secondaryAction} onClick={()=>onStatus(b.id,"Não utilizada")}>Não utilizada</button></>}</div>}</td></tr>)}</tbody></table></div>}
+ return <div className={styles.panel}><div className={styles.tableHeading}><strong>{history?"Histórico de reservas":admin?"Solicitações e reservas":"Minhas reservas"}</strong><span className={styles.filterChip}>{items.length} registros</span></div>{items.length===0?<div className={styles.emptyState}><h3>Nenhuma reserva registrada</h3></div>:<div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ESPAÇO / FINALIDADE</th>{(admin||delegate)&&<th>PROFESSOR</th>}<th>DATA</th><th>HORÁRIO</th><th>SITUAÇÃO</th>{history?<th>RESPONSÁVEL PELA AÇÃO</th>:<th>AÇÕES</th>}</tr></thead><tbody>{[...items].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(b=><tr key={b.id}><td><strong>{b.space}</strong><small>{b.purpose}</small>{b.createdBy&&<small>Registrada por: {b.createdBy.name} · {b.createdBy.title||roles[b.createdBy.role].shortName}</small>}{b.actions?.filter((a,i)=>!(i===0&&b.createdBy&&a.actor.name===b.createdBy.name&&a.actor.role===b.createdBy.role)&&!(history&&b.cancelledBy&&a.status===b.status&&a.actor.name===b.cancelledBy.name&&a.actor.role===b.cancelledBy.role)).map((a,i)=><small key={i}>{a.status} por {a.actor.name} · {a.actor.title||roles[a.actor.role].shortName} · {new Date(a.at).toLocaleString("pt-BR")}</small>)}{(b.status==="Recusada"||b.status==="Cancelada")&&<div style={{whiteSpace:"normal",maxWidth:340,marginTop:8,overflowWrap:"anywhere"}}><strong>{b.status==="Recusada"?"Justificativa da recusa":"Justificativa do cancelamento"}</strong><span>{(b.status==="Recusada"?b.rejectionReason:b.cancellationReason)||"Não registrada na versão anterior."}</span></div>}</td>{(admin||delegate)&&<td>{b.teacher}</td>}<td>{displayDate(b.date)}</td><td>{b.time}</td><td><span className={b.status==="Confirmada"||b.status==="Utilizada"?styles.statusActive:styles.statusPending}>{b.status}</span></td><td>{history?<div>{b.cancelledBy?`${b.cancelledBy.name} · ${b.cancelledBy.title||(b.cancelledBy.role==="admin"?"Direção":b.cancelledBy.role==="teacher"?"Professor":"Biblioteca")}`:"Responsável não registrado"}{b.closedAt&&<small>{new Date(b.closedAt).toLocaleString("pt-BR")}</small>}</div>:<div className={styles.editorActions}>{canApprove&&b.status==="Pendente"&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Confirmada")}>Aprovar</button><button className={styles.dangerAction} onClick={()=>{setRejecting(true);setReason("");setPendingCancel(b);}}>Recusar</button></>}{(b.status==="Pendente"||b.status==="Confirmada")&&b.date>=todayKey()&&<button className={styles.secondaryAction} onClick={()=>{setRejecting(false);setReason("");setPendingCancel(b);}}>Cancelar</button>}{!delegate&&b.status==="Confirmada"&&b.date<todayKey()&&<><button className={styles.tableAction} onClick={()=>onStatus(b.id,"Utilizada")}>Utilizada</button><button className={styles.secondaryAction} onClick={()=>onStatus(b.id,"Não utilizada")}>Não utilizada</button></>}</div>}</td></tr>)}</tbody></table></div>}
  <dialog ref={dialogRef} className={styles.cancelDialog} aria-labelledby="cancel-reservation-title" onClose={()=>setPendingCancel(null)} onClick={event=>{if(event.target===event.currentTarget)closeCancel();}}>
  {pendingCancel&&<div className={styles.cancelDialogBody}><div className={styles.cancelDialogIcon}><Icon name="calendar" size={22}/></div><h2 id="cancel-reservation-title">{rejecting?"Recusar solicitação?":"Cancelar reserva?"}</h2><p>{rejecting?"A solicitação será recusada e o horário será liberado para outros professores.":"O horário será liberado para outros professores."}</p><div className={styles.cancelDialogDetails}><strong>{pendingCancel.space}</strong><span>{displayDate(pendingCancel.date)} · {pendingCancel.time}</span>{(admin||delegate)&&<span>Professor: {pendingCancel.teacher}</span>}</div>{<div style={{display:"grid",gap:8,minWidth:0}}><label htmlFor="booking-rejection-reason" style={{fontSize:14,fontWeight:700}}>{rejecting?"Justificativa da recusa":"Justificativa do cancelamento"} (obrigatória)</label><textarea id="booking-rejection-reason" style={{display:"block",width:"100%",minHeight:96,padding:12,border:"1px solid #a1a1aa",borderRadius:8,background:"#fff",color:"#171717",font:"inherit",resize:"vertical"}} rows={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder={rejecting?"Informe por que a reserva foi recusada":"Informe por que a reserva será cancelada"} required/><small style={{color:"#525252"}}>{reason.length}/500 caracteres · Visível ao professor</small></div>}<div className={styles.cancelDialogActions}><button autoFocus type="button" className={styles.secondaryAction} onClick={closeCancel}>{rejecting?"Manter pendente":"Manter reserva"}</button><button type="button" className={styles.primaryAction} disabled={!reason.trim()} onClick={()=>{onStatus(pendingCancel.id,rejecting?"Recusada":"Cancelada",reason.trim());closeCancel();}}>{rejecting?"Recusar solicitação":"Cancelar reserva"}</button></div></div>}
  </dialog></div>;
@@ -325,9 +325,9 @@ function TeacherReservations({title,bookings,username,onCreate,onStatus,setActiv
  const schoolSpaces=spaces.map(x=>x.name);const [teacher,setTeacher]=useState("");const responsible=admin?teacher.trim():username.trim();
  const [space,setSpace]=useState(""),[date,setDate]=useState(""),[turn,setTurn]=useState("Matutino"),[times,setTimes]=useState<string[]>([]),[purpose,setPurpose]=useState(""),[error,setError]=useState("");
  const occupied=(slot:string)=>bookings.some(b=>blocksSlot(b)&&b.date===date&&b.time===slot&&(b.space===space||sameTeacher(b.teacher,responsible)));
- function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!responsible||!space||!date||date<todayKey()||!times.length||!purpose.trim()){setError("Preencha todos os campos e selecione horários válidos.");return;}if(times.some(slot=>occupied(slot)||slotPassed(date,slot)||!permitted(settings,date,slot))){setError("Um dos horários já está reservado.");return;}const id=crypto.randomUUID();const items:Booking[]=times.map((time,index)=>({id:id+"-"+index,date,time,space,teacher:responsible,purpose:purpose.trim(),status:admin?"Confirmada":"Pendente"}));if(!onCreate(items)){setError("Horário indisponível. Confira a agenda.");return;}setError("");setTimes([]);setPurpose("");setActiveMenu("Minhas reservas");}
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!responsible||!space||!date||date<todayKey()||!times.length||!purpose.trim()){setError("Preencha todos os campos e selecione horários válidos.");return;}if(times.some(slot=>occupied(slot)||slotPassed(date,slot)||!permitted(settings,date,slot))){setError("Um dos horários já está reservado.");return;}const id=crypto.randomUUID();const items:Booking[]=times.map((time,index)=>({id:id+"-"+index,date,time,space,teacher:responsible,purpose:purpose.trim(),status:admin?"Confirmada":"Pendente"}));if(!await onCreate(items)){setError("Horário indisponível. Confira a agenda.");return;}setError("");setTimes([]);setPurpose("");setActiveMenu("Minhas reservas");}
  return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO DE ESPAÇOS" title={title} description={title==="Nova reserva"?"Informe espaço, data, períodos e finalidade.":"Acompanhe a situação das suas solicitações."}/>
- {title==="Nova reserva"?<div className={styles.bookingForm}><form onSubmit={submit}>{admin&&<label>Professor<select value={teacher} onChange={e=>{setTeacher(e.target.value);setTimes([]);}} required><option value="">Selecione um professor</option>{users.filter(u=>u.role==="Professor").map(u=><option key={u.name}>{u.name}</option>)}</select></label>}<label>Espaço escolar<select value={space} onChange={e=>{setSpace(e.target.value);setTimes([]);}} required><option value="">Selecione um espaço</option>{schoolSpaces.map(x=><option key={x}>{x}</option>)}</select></label><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>{setDate(e.target.value);setTimes([]);}} min={todayKey()} required/></label><label>Turno<select value={turn} onChange={e=>{setTurn(e.target.value);setTimes([]);}}><option>Matutino</option><option>Vespertino</option></select></label></div><fieldset className={styles.slotPicker}><legend>Horários</legend><div className={styles.slotGrid}>{schoolSlots.filter((_,index)=>turn==="Matutino"?index<6:index>=6).map(slot=><label className={times.includes(slot)?styles.slotSelected:""} key={slot}><input type="checkbox" disabled={!responsible||!space||!date||occupied(slot)||slotPassed(date,slot)||!permitted(settings,date,slot)} checked={times.includes(slot)} onChange={e=>setTimes(old=>e.target.checked?[...old,slot]:old.filter(x=>x!==slot))}/>{slot}{slotPassed(date,slot)&&date?" · Encerrado":occupied(slot)?" · Ocupado":date&&!permitted(settings,date,slot)?" · Indisponível":""}</label>)}</div><small>Recreios: 09:30–09:50 e 15:30–15:50. Almoço: 12:15–13:00.</small></fieldset><label>Finalidade<textarea rows={3} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="Informe atividade, disciplina e turma." maxLength={500} required/></label>{error&&<p role="alert" className={styles.infoStrip}>{error}</p>}<button className={styles.primaryAction} type="submit" disabled={!responsible||!space||!date||!times.length||!purpose.trim()}><Icon name="calendar" size={16}/> {admin?"Confirmar reserva":"Enviar solicitação"}</button></form></div>:<BookingTable items={bookings.filter(b=>sameTeacher(b.teacher,username)&&b.status!=="Cancelada"&&b.status!=="Recusada")} onStatus={onStatus}/>}</div>;
+ {title==="Nova reserva"?<div className={styles.bookingForm}><form onSubmit={submit}>{admin&&<label>Professor<select value={teacher} onChange={e=>{setTeacher(e.target.value);setTimes([]);}} required><option value="">Selecione um professor</option>{users.filter(u=>u.role==="Professor").map(u=><option key={u.name}>{u.name}</option>)}</select></label>}<label>Espaço escolar<select value={space} onChange={e=>{setSpace(e.target.value);setTimes([]);}} required><option value="">Selecione um espaço</option>{schoolSpaces.map(x=><option key={x}>{x}</option>)}</select></label><div className={styles.formTwoColumns}><label>Data<input type="date" value={date} onChange={e=>{setDate(e.target.value);setTimes([]);}} min={todayKey()} required/></label><label>Turno<select value={turn} onChange={e=>{setTurn(e.target.value);setTimes([]);}}><option>Matutino</option><option>Vespertino</option></select></label></div><fieldset className={styles.slotPicker}><legend>Horários</legend><div className={styles.slotGrid}>{schoolSlots.filter((_,index)=>turn==="Matutino"?index<6:index>=6).map(slot=><label className={times.includes(slot)?styles.slotSelected:""} key={slot}><input type="checkbox" disabled={!responsible||!space||!date||occupied(slot)||slotPassed(date,slot)||!permitted(settings,date,slot)} checked={times.includes(slot)} onChange={e=>setTimes(old=>e.target.checked?[...old,slot]:old.filter(x=>x!==slot))}/>{slot}{slotPassed(date,slot)&&date?" · Encerrado":occupied(slot)?" · Ocupado":date&&!permitted(settings,date,slot)?" · Indisponível":""}</label>)}</div><small>Recreios: 09:30–09:50 e 15:30–15:50. Almoço: 12:15–13:00.</small></fieldset><label>Finalidade<textarea rows={3} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="Informe atividade, disciplina e turma." maxLength={500} required/></label>{error&&<p role="alert" className={styles.infoStrip}>{error}</p>}<button className={styles.primaryAction} type="submit" disabled={!responsible||!space||!date||!times.length||!purpose.trim()}><Icon name="calendar" size={16}/> {admin?"Confirmar reserva":"Enviar solicitação"}</button></form></div>:<BookingTable canApprove items={bookings.filter(b=>!b.calendarOnly&&sameTeacher(b.teacher,username)&&b.status!=="Cancelada"&&b.status!=="Recusada")} onStatus={onStatus}/>}</div>;
 }
 
 function TeacherAvailability({bookings,spaces}:ReservationProps) {
@@ -343,7 +343,7 @@ function LibrarianOverview({setActiveMenu,classes,students,loans,libraryCancella
  <section className={styles.panel}><span className={styles.eyebrow}>PENDÊNCIAS</span><h2>Acompanhamento</h2><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Devoluções")}><span><strong>Devoluções previstas</strong><small>Prazos de entrega</small></span><Icon name="chevron" size={16}/></button><button type="button" className={styles.teacherTaskButton} onClick={()=>setActiveMenu("Avisos")}><span><strong>Alunos em atraso</strong><small>Livros com prazo vencido</small></span><Icon name="chevron" size={16}/></button></section></div><div className={styles.infoStrip}><Icon name="info" size={18}/><span>Os empréstimos são registrados na ficha do aluno.</span></div></div>;
 }
 
-function LibrarianSection({title,username,libraryCancellations,onLibraryCancel,classes:schoolClasses,students,setStudents,loans,setLoans,settings}:ReservationProps & {title:string}) {
+function LibrarianSection({title,username,libraryCancellations,classes:schoolClasses,students,loans,settings,libraryWrite,classIds,studentIds}:ReservationProps & {title:string}) {
  const directory=studentDirectory(schoolClasses,students);
  const [search,setSearch]=useState(""),[grade,setGrade]=useState("Todos os anos"),[className,setClassName]=useState("Todas as turmas"),[selected,setSelected]=useState<string|null>(null);
  const [newStudent,setNewStudent]=useState(false),[newName,setNewName]=useState(""),[newClass,setNewClass]=useState("");
@@ -362,16 +362,29 @@ function LibrarianSection({title,username,libraryCancellations,onLibraryCancel,c
  const selectedLoans=eligible.filter(l=>checked.includes(loanKey(l)));
  function openAction(kind:"return"|"cancel"|"warn",items:LibraryLoan[]){if(!items.length)return;setReason("");setAction({kind,items});}
  function closeAction(){dialog.current?.close();setAction(null);}
- function applyAction(){
+ async function applyAction(){
   if(!action)return;
-  const items=action.items.filter(l=>active.some(x=>loanKey(x)===loanKey(l)));
-  if(!items.length){closeAction();return;}
-  if(action.kind==="cancel"){if(!reason.trim())return;const l=items[0];onLibraryCancel({id:crypto.randomUUID(),loanId:loanKey(l),name:l.name,book:l.book,loanDate:l.loanDate,by:username.trim(),at:new Date().toISOString(),reason:reason.trim()});setMessage("Registro cancelado. Consulte o histórico.");}
-  else {const keys=new Set(items.filter(l=>action.kind!=="warn"||loanOverdue(l)).map(loanKey));const at=new Date().toISOString();setLoans(old=>old.map(l=>!keys.has(loanKey(l))?l:action.kind==="return"?{...l,returnedAt:at,returnedBy:username.trim()}:{...l,warnings:[...(l.warnings||[]),{at,by:username.trim()}]}));setMessage(action.kind==="return"?"Devolução registrada.":"Aviso de cobrança registrado.");}
+  const ids=action.items.filter(l=>active.some(x=>loanKey(x)===loanKey(l))).map(l=>l.id);
+  if(!ids.length||ids.some(id=>!id)||(action.kind==="cancel"&&!reason.trim()))return;
+  if(!await libraryWrite("change_loan",{p_ids:ids,p_action:action.kind,p_reason:reason.trim()||null})){setMessage("Não foi possível registrar a operação.");return;}
+  setMessage(action.kind==="return"?"Devolução registrada.":action.kind==="warn"?"Aviso de cobrança registrado.":"Registro cancelado.");
   setChecked([]);closeAction();
  }
- function addStudent(e:FormEvent<HTMLFormElement>){e.preventDefault();const name=newName.trim();if(!name||name.length>160||!Object.values(schoolClasses).flat().includes(newClass)){setMessage("Informe nome e turma válidos.");return;}if((students[newClass]||[]).some(n=>sameTeacher(n,name))){setMessage("Aluno já cadastrado nesta turma.");return;}setStudents(old=>({...old,[newClass]:[...(old[newClass]||[]),name]}));setSelected(JSON.stringify([newClass,name]));setNewStudent(false);setNewName("");setMessage("Aluno cadastrado.");}
- function addLoan(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!current||!book.trim()||!due||due<todayKey()){setMessage("Informe o título e uma data de devolução válida.");return;}setLoans(old=>[...old,{...current,id:crypto.randomUUID(),createdBy:username.trim(),createdAt:new Date().toISOString(),book:book.trim(),loanDate:displayDate(todayKey()),dueDate:displayDate(due)}]);setBook("");setDue("");setShowLoan(false);setMessage("Empréstimo registrado.");}
+ async function addStudent(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  const name=newName.trim(),id=classIds.get(newClass);
+  if(!name||name.length>160||!id){setMessage("Informe nome e turma válidos.");return;}
+  if((students[newClass]||[]).some(n=>sameTeacher(n,name))){setMessage("Aluno já cadastrado nesta turma.");return;}
+  if(!await libraryWrite("create_student",{p_name:name,p_class:id})){setMessage("Não foi possível cadastrar o aluno.");return;}
+  setSelected(JSON.stringify([newClass,name]));setNewStudent(false);setNewName("");setMessage("Aluno cadastrado.");
+ }
+ async function addLoan(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  const id=selected&&studentIds.get(selected);
+  if(!current||!id||!book.trim()||!due||due<todayKey()){setMessage("Informe o título e uma data de devolução válida.");return;}
+  if(!await libraryWrite("create_loan",{p_student:id,p_book:book.trim(),p_due:due})){setMessage("Não foi possível registrar o empréstimo.");return;}
+  setBook("");setDue("");setShowLoan(false);setMessage("Empréstimo registrado.");
+ }
  function loanState(l:LibraryLoan){return loanCancelled(l,libraryCancellations)?"Cancelado":l.returnedAt?"Devolvido":loanOverdue(l)?"Em atraso":"Em aberto";}
  function toggle(l:LibraryLoan){const key=loanKey(l);setChecked(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);}
  const loanTable=(items:LibraryLoan[],mode:string)=><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr>{mode!=="Empréstimos"&&mode!=="Avisos"&&<th>SELEÇÃO</th>}{mode!=="Ficha"&&<><th>ALUNO</th><th>ANO / SÉRIE</th><th>TURMA</th></>}<th>LIVRO</th>{mode!=="Devoluções"&&mode!=="Avisos"&&<th>EMPRÉSTIMO</th>}{mode!=="Empréstimos"&&<th>DEVOLUÇÃO PREVISTA</th>}<th>SITUAÇÃO</th><th>AÇÕES</th></tr></thead><tbody>{items.map(l=><tr key={loanKey(l)}>{mode!=="Empréstimos"&&mode!=="Avisos"&&<td><input type="checkbox" aria-label={"Selecionar "+l.book} disabled={!loanActive(l,libraryCancellations)} checked={checked.includes(loanKey(l))} onChange={()=>toggle(l)}/></td>}{mode!=="Ficha"&&<><td><strong>{l.name}</strong></td><td>{l.year}</td><td>{l.className}</td></>}<td><strong>{l.book}</strong>{l.createdBy&&<small>Registrado por: {l.createdBy}</small>}{(l.warnings||[]).map((w,i)=><small key={i}>Aviso: {new Date(w.at).toLocaleString("pt-BR")} · {w.by}</small>)}</td>{mode!=="Devoluções"&&mode!=="Avisos"&&<td>{l.loanDate}</td>}{mode!=="Empréstimos"&&<td>{l.dueDate}</td>}<td><span className={l.returnedAt?styles.statusActive:styles.statusPending}>{loanState(l)}</span>{l.returnedAt&&<small>{new Date(l.returnedAt).toLocaleDateString("pt-BR")} · {l.returnedBy}</small>}</td><td>{loanActive(l,libraryCancellations)&&<div className={styles.editorActions}>{mode!=="Avisos"&&<button className={styles.tableAction} onClick={()=>openAction("return",[l])}>Registrar devolução</button>}{loanOverdue(l)&&<button className={styles.secondaryAction} onClick={()=>openAction("warn",[l])}>{l.warnings?.length?"Registrar novo aviso":"Registrar aviso"}</button>}{(mode==="Empréstimos"||mode==="Ficha")&&<button className={styles.dangerAction} onClick={()=>openAction("cancel",[l])}>Cancelar registro</button>}</div>}</td></tr>)}</tbody></table>{!items.length&&<div className={styles.emptyState}><h3>Nenhum registro encontrado</h3></div>}</div>;
@@ -430,7 +443,7 @@ function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: Reserv
 export default function Home() {
   const [selectedRole, setSelectedRole] = useState<RoleKey | null>(null);
   const [directionTitle,setDirectionTitle]=useState("Diretor");
-  const actor=():BookingActor=>({role:selectedRole!,name:username.trim(),title:selectedRole==="admin"?directionTitle:roles[selectedRole!].name});
+
   const [activeMenu, setActiveMenu] = useState("Visão geral");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -453,16 +466,22 @@ export default function Home() {
   const [feedback,setFeedback]=useState("");
   useEffect(()=>{
     try {
-      const raw=localStorage.getItem("kaavora-reservas-v1");
-      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);setSettings(readSettings(saved.settings));if(Number.isInteger(saved.schoolYear)&&saved.schoolYear>=2026)setSchoolYear(saved.schoolYear);if(Array.isArray(saved.yearHistory))setYearHistory(saved.yearHistory);if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);if(Array.isArray(saved.users))setUsers(saved.users);if(saved.classes&&typeof saved.classes==="object")setClasses(saved.classes);if(saved.students&&typeof saved.students==="object")setStudents(saved.students);if(Array.isArray(saved.loans))setLoans(saved.loans);if(Array.isArray(saved.spaces))setSpaces(saved.spaces);if(Array.isArray(saved.libraryCancellations))setLibraryCancellations(saved.libraryCancellations);}}
+      const raw=localStorage.getItem("kaavora-preferencias-v1");
+      if(raw){
+        const saved=JSON.parse(raw);
+        if(Array.isArray(saved.notices))setNotices(saved.notices);
+        if(Number.isInteger(saved.schoolYear)&&saved.schoolYear>=2026)setSchoolYear(saved.schoolYear);
+        if(Array.isArray(saved.yearHistory))setYearHistory(saved.yearHistory);
+        if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);
+      }
     } catch {setStorageError(true);}
     setLoaded(true);
   },[]);
   useEffect(()=>{
     if(!loaded)return;
-    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings,schoolYear,yearHistory}));}
+    try {localStorage.setItem("kaavora-preferencias-v1",JSON.stringify({notices,accessEvents,schoolYear,yearHistory}));}
     catch {setStorageError(true);}
-  },[bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings,schoolYear,yearHistory,loaded]);
+  },[notices,accessEvents,schoolYear,yearHistory,loaded]);
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
   const myNotices=selectedRole==="teacher"?notices.filter(n=>sameTeacher(n.teacher,username)):[];
   const unread=myNotices.filter(n=>!n.read).length;
@@ -484,25 +503,128 @@ export default function Home() {
     setLoans(old=>old.flatMap(l=>{const m=moves.get(studentKey(l.className,l.name));return m===null?[]:[m?{...l,...m}:l];}));
     setStudents(newStudents);setClasses(newClasses);setYearHistory(old=>[...old,{year,at:new Date().toISOString(),by:username.trim(),promoted,retained,graduated}]);setSchoolYear(year+1);return null;
   }
-  function createBookings(items:Booking[]) {
-    if(!isDemoLoggedIn||!items.length||new Set(items.map(i=>i.date+"|"+i.time)).size!==items.length||(selectedRole!=="teacher"&&selectedRole!=="admin"&&selectedRole!=="librarian")||items.some(item=>!item.purpose.trim()||item.purpose.length>500||(selectedRole==="teacher"?!sameTeacher(item.teacher,username)||item.status!=="Pendente":!users.some(u=>u.role==="Professor"&&sameTeacher(u.name,item.teacher))||item.status!=="Confirmada")||!item.teacher.trim()||!spaces.some(x=>x.name===item.space)||!permitted(settings,item.date,item.time)||slotPassed(item.date,item.time)||bookings.some(b=>blocksSlot(b)&&b.date===item.date&&b.time===item.time&&(b.space===item.space||sameTeacher(b.teacher,item.teacher)))))return false;
-    setBookings(old=>[...old,...items.map(b=>({...b,createdBy:actor(),actions:[{actor:actor(),status:b.status,at:new Date().toISOString()}]}))]);if(selectedRole==="admin"||selectedRole==="librarian"){setNotices(old=>[...items.map(b=>({id:crypto.randomUUID(),teacher:b.teacher,text:"Reserva confirmada por "+username.trim()+" ("+actor().title+") · "+b.space+" · "+displayDate(b.date)+" · "+b.time,read:false})),...old]);setFeedback("Reserva confirmada.");}else setFeedback("Solicitação enviada. Aguarde a análise da direção.");return true;
+  const [profileId,setProfileId]=useState("");
+  const reservationWrite=useRef(false);
+  const activeSession=useRef("");
+  const [scheduleError,setScheduleError]=useState("");
+  const reservationStatuses={pending:"Pendente",confirmed:"Confirmada",refused:"Recusada",cancelled:"Cancelada",used:"Utilizada",unused:"Não utilizada"} as const;
+  async function rpc(access:string,name:string,args:object){
+    return authRequest("/rest/v1/rpc/"+name,"POST",access,args);
   }
-  function changeBookingStatus(id:string,status:BookingStatus,reason?:string) {
-    const booking=bookings.find(b=>b.id===id);
-    if(!booking||!isDemoLoggedIn)return;
-    const admin=selectedRole==="admin";
-    const owner=selectedRole==="teacher"&&sameTeacher(booking.teacher,username);
-    const delegate=selectedRole==="librarian";
-    if(!admin&&!owner&&!delegate)return;
-    const allowed=(admin&&booking.status==="Pendente"&&(status==="Recusada"||(status==="Confirmada"&&!slotPassed(booking.date,booking.time)&&permitted(settings,booking.date,booking.time))))||
-      ((booking.status==="Pendente"||booking.status==="Confirmada")&&status==="Cancelada"&&booking.date>=todayKey())||
-      (booking.status==="Confirmada"&&booking.date<todayKey()&&(status==="Utilizada"||status==="Não utilizada"));
-    if((delegate&&status!=="Cancelada")||!allowed||((status==="Recusada"||status==="Cancelada")&&(!reason?.trim()||reason.trim().length>500)))return;
-    setBookings(old=>old.map(b=>b.id===id?{...b,status,actions:[...(b.actions||[]),{actor:actor(),status,at:new Date().toISOString(),reason:reason?.trim()}],...(status==="Recusada"?{rejectionReason:reason?.trim()}:status==="Cancelada"?{cancellationReason:reason?.trim()}: {}),...((status==="Cancelada"||status==="Recusada")&&selectedRole?{cancelledBy:actor(),closedAt:new Date().toISOString()}:{})}:b));
-    const label=status==="Confirmada"?"Reserva aprovada":status==="Recusada"?"Solicitação recusada":status==="Cancelada"?"Reserva cancelada":"Utilização registrada";
-    setFeedback(label+".");
-    if(admin||delegate)setNotices(old=>[{id:crypto.randomUUID(),teacher:booking.teacher,text:label+" por "+username.trim()+" ("+actor().title+") · "+booking.space+" · "+displayDate(booking.date)+" · "+booking.time+((status==="Recusada"||status==="Cancelada")?" · Motivo: "+reason?.trim():""),read:false},...old]);
+  async function loadSchedule(access:string, profile:{id:string;name:string}){
+    type Slot={id:number;starts:string;ends:string;enabled:boolean};
+    type Space={id:string;name:string;active:boolean};
+    type Row={id:string;space_id:string;teacher_id:string;day:string;slot_id:number;status:keyof typeof reservationStatuses;purpose:string;reason:string|null};
+    type Calendar=Pick<Row,"id"|"space_id"|"day"|"slot_id"|"status">&{teacher_name:string};
+    const from=new Date(todayKey()+"T12:00:00");
+    from.setDate(from.getDate()-7);
+    const until=new Date(from);
+    until.setDate(until.getDate()+62);
+    const [rooms,slots,rows,calendar,config,people]:[Space[],Slot[],Row[],Calendar[],{opens:string;closes:string;saturday:boolean;loan_days:number}[],{id:string;name:string;role:string;active:boolean}[]]=await Promise.all([
+      authRequest("/rest/v1/spaces?select=id,name,active&order=name","GET",access),
+      authRequest("/rest/v1/school_slots?select=id,starts,ends,enabled&order=id","GET",access),
+      authRequest("/rest/v1/reservations?select=id,space_id,teacher_id,day,slot_id,status,purpose,reason","GET",access),
+      rpc(access,"reservation_calendar",{p_start:from.toISOString().slice(0,10),p_end:until.toISOString().slice(0,10)}),
+      authRequest("/rest/v1/school_settings?select=opens,closes,saturday,loan_days","GET",access),
+      authRequest("/rest/v1/staff_profiles?select=id,name,role,active","GET",access),
+    ]);
+    if(activeSession.current!==access)return;
+    const times=new Map(slots.map(slot=>[slot.id,slot.starts.slice(0,5)+"–"+slot.ends.slice(0,5)]));
+    const occupied=new Map(calendar.map(r=>[r.id,r]));
+    const own=new Set(rows.map(r=>r.id));
+    const format=(r:Calendar,purpose:string):Booking=>({id:r.id,date:r.day,time:times.get(r.slot_id)||"",space:rooms.find(x=>x.id===r.space_id)?.name||"Espaço",teacher:r.teacher_name,purpose,status:reservationStatuses[r.status]});
+    setBookings([...rows.map(r=>({...format({...r,teacher_name:occupied.get(r.id)?.teacher_name||people.find(p=>p.id===r.teacher_id)?.name||(r.teacher_id===profile.id?profile.name:"Professor")},r.purpose),cancellationReason:r.reason??undefined,rejectionReason:r.reason??undefined})),...calendar.filter(r=>!own.has(r.id)).map(r=>({...format(r,""),calendarOnly:true}))]);
+    setSpaces(rooms.filter(r=>r.active).map(r=>({id:r.id,name:r.name,type:"",capacity:""})));
+    setUsers(people.filter(p=>p.active).map(p=>({id:p.id,name:p.name,role:p.role==="teacher"?"Professor":p.role==="librarian"?"Bibliotecário":"Direção",status:"Ativo",access:"Conta individual"})));
+    const school=config[0];
+    if(school)setSettings({slots:slots.filter(x=>x.enabled).map(x=>times.get(x.id)!),opens:school.opens.slice(0,5),closes:school.closes.slice(0,5),saturday:school.saturday,loanDays:school.loan_days});
+    slotIds.current=new Map(slots.map(x=>[times.get(x.id)!,x.id]));
+    setScheduleError("");
+  }
+  const slotIds=useRef(new Map<string,number>());
+  const classIds=useRef(new Map<string,string>());
+  const studentIds=useRef(new Map<string,string>());
+  const libraryBusy=useRef(false);
+  async function loadLibrary(access:string){
+    type ClassRow={id:string;grade:number;label:string};
+    type StudentRow={id:string;class_id:string;name:string};
+    type LoanRow={id:string;student_id:string;book:string;borrowed_at:string;due_date:string;created_by:string;returned_at:string|null;returned_by:string|null;cancelled_at:string|null;cancelled_by:string|null;reason:string|null};
+    type WarningRow={loan_id:string;actor_id:string;created_at:string};
+    const [rooms,pupils,records,warnings,profiles]:[ClassRow[],StudentRow[],LoanRow[],WarningRow[],{id:string;name:string}[]]=await Promise.all([
+      authRequest("/rest/v1/classes?select=id,grade,label&order=grade,label","GET",access),
+      authRequest("/rest/v1/students?select=id,class_id,name&order=name","GET",access),
+      authRequest("/rest/v1/loans?select=*&order=borrowed_at","GET",access),
+      authRequest("/rest/v1/loan_warnings?select=loan_id,actor_id,created_at","GET",access),
+      authRequest("/rest/v1/staff_profiles?select=id,name","GET",access),
+    ]);
+    if(activeSession.current!==access)return;
+    const roomById=new Map(rooms.map(r=>[r.id,r]));
+    const classLabel=(r:ClassRow)=>r.label.startsWith(gradeOrder[r.grade-6].split(" ")[0])?r.label:gradeOrder[r.grade-6].split(" ")[0]+" "+r.label;
+    const groups:ClassMap={}, names:ClassMap={};
+    classIds.current=new Map(rooms.map(r=>[classLabel(r),r.id]));
+    for(const room of rooms)(groups[gradeOrder[room.grade-6]]??=[]).push(classLabel(room));
+    studentIds.current=new Map();
+    const studentById=new Map<string,{name:string;className:string;grade:string;year:string}>();
+    for(const pupil of pupils){
+      const room=roomById.get(pupil.class_id);
+      if(!room)continue;
+      const className=classLabel(room),grade=gradeOrder[room.grade-6];
+      (names[className]??=[]).push(pupil.name);
+      const key=JSON.stringify([className,pupil.name]);
+      studentIds.current.set(key,studentIds.current.has(key)?"":pupil.id);
+      studentById.set(pupil.id,{name:pupil.name,className,grade,year:grade+(room.grade<10?" do Ensino Fundamental":" do Ensino Médio")});
+    }
+    const staff=new Map(profiles.map(p=>[p.id,p.name]));
+    const actorName=(id:string|null)=>id?staff.get(id)||"Equipe escolar":undefined;
+    const cancellations:LibraryCancellation[]=[];
+    const loadedLoans=records.flatMap(r=>{
+      const pupil=studentById.get(r.student_id);
+      if(!pupil)return [];
+      const loanDate=new Date(r.borrowed_at).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});
+      if(r.cancelled_at)cancellations.push({id:r.id,loanId:r.id,name:pupil.name,book:r.book,loanDate,at:r.cancelled_at,by:actorName(r.cancelled_by)||"Equipe escolar",reason:r.reason??undefined});
+      return [{...pupil,id:r.id,book:r.book,loanDate,dueDate:displayDate(r.due_date),createdBy:actorName(r.created_by),createdAt:r.borrowed_at,returnedAt:r.returned_at??undefined,returnedBy:actorName(r.returned_by),warnings:warnings.filter(w=>w.loan_id===r.id).map(w=>({at:w.created_at,by:actorName(w.actor_id)||"Equipe escolar"}))}];
+    });
+    setClasses(groups);setStudents(names);setLoans(loadedLoans);setLibraryCancellations(cancellations);
+  }
+  async function libraryWrite(operation:string,args:object){
+    if(!token||libraryBusy.current)return false;
+    libraryBusy.current=true;
+    try{
+      await rpc(token,operation,args);
+      try{await loadLibrary(token);}catch{if(activeSession.current===token)setFeedback("Operação registrada. Recarregue a página para atualizar a biblioteca.");}
+      return activeSession.current===token;
+    }catch{return false;}
+    finally{libraryBusy.current=false;}
+  }
+  async function refreshSchedule(access:string){
+    try{await loadSchedule(access,{id:profileId,name:username});}
+    catch{if(activeSession.current===access)setScheduleError("Não foi possível atualizar a agenda. Recarregue a página para consultar os registros atuais.");}
+  }
+  async function createBookings(items:Booking[]){
+    if(!items.length||!token||reservationWrite.current)return false;
+    const first=items[0];
+    const room=spaces.find(x=>x.name===first.space)?.id;
+    const teacher=selectedRole==="teacher"?profileId:users.find(u=>u.name===first.teacher&&u.role==="Professor")?.id;
+    const slots=items.map(x=>slotIds.current.get(x.time));
+    if(!room||!teacher||slots.some(x=>x===undefined))return false;
+    reservationWrite.current=true;
+    try{
+      await rpc(token,"create_reservation",{p_space:room,p_teacher:teacher,p_day:first.date,p_slots:slots,p_purpose:first.purpose});
+      await refreshSchedule(token);
+      return activeSession.current===token;
+    }catch{await refreshSchedule(token);return false;}
+    finally{reservationWrite.current=false;}
+  }
+  async function changeBookingStatus(id:string,status:BookingStatus,reason?:string){
+    if(!token||reservationWrite.current)return;
+    reservationWrite.current=true;
+    try{
+      const next=Object.entries(reservationStatuses).find(([,label])=>label===status)?.[0];
+      await rpc(token,"change_reservation",{p_id:id,p_status:next,p_reason:reason??null});
+      await refreshSchedule(token);
+      if(activeSession.current===token)setFeedback("Reserva atualizada.");
+    }catch{if(activeSession.current===token)setFeedback("Não foi possível atualizar a reserva.");}
+    finally{reservationWrite.current=false;}
   }
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
@@ -527,9 +649,15 @@ export default function Home() {
       const email=login.includes("@")?login:hash.slice(0,48)+"@accounts.agenda-felicio.invalid";
       const session=await authRequest("/auth/v1/token?grant_type=password","POST","",{email,password});
       const profile=await readProfile(session.access_token);
+      activeSession.current=session.access_token;setProfileId(profile.id);
       setToken(session.access_token);setExpires(Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000);setPassword("");
       if(profile.must_change_password){setChangeRequired(true);return;}
       const role:RoleKey=profile.role==="director"||profile.role==="deputy"?"admin":profile.role==="teacher"?"teacher":"librarian";
+      setBookings([]);setSpaces([]);setUsers([]);
+      setClasses({});setStudents({});setLoans([]);setLibraryCancellations([]);
+      const data=[loadSchedule(session.access_token,profile).catch(()=>setScheduleError("Não foi possível carregar a agenda."))];
+      if(role!=="teacher")data.push(loadLibrary(session.access_token).catch(()=>setFeedback("Não foi possível carregar a biblioteca.")));
+      await Promise.all(data);
       setUsername(profile.name);setSelectedRole(role);setDirectionTitle(profile.role==="deputy"?"Vice-diretor":"Diretor");setActiveMenu("Visão geral");setIsDemoLoggedIn(true);
       const entry={id:crypto.randomUUID(),at:new Date().toISOString(),role};setAccessEvents(old=>[...old,entry].slice(-5000));
     }catch{setToken("");setPassword("");setAuthError("Não foi possível entrar. Confira suas credenciais ou procure a administração.");}finally{setBusy(false);}
@@ -546,7 +674,7 @@ export default function Home() {
     }catch{setAuthError("Não foi possível confirmar a troca. Saia e entre novamente ou procure a administração.");}finally{setNewPassword("");setConfirmPassword("");setBusy(false);}
   }
   async function logout(){
-    const access=token;setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
+    const access=token;activeSession.current="";setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
     if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
   }
   useEffect(()=>{
@@ -592,6 +720,7 @@ export default function Home() {
           </header>
 
           <div className={styles.dashboardContent}>
+            {scheduleError&&<div role="alert" className={styles.infoStrip}>{scheduleError}</div>}
             {feedback&&<div role="status" className={styles.infoStrip}><Icon name="check" size={18}/><span>{feedback}</span><button type="button" className={styles.tableAction} onClick={()=>setFeedback("")}>Fechar</button></div>}
             {storageError&&<div role="alert" className={styles.infoStrip}>Não foi possível acessar o armazenamento local. Os registros podem não ser mantidos ao recarregar.</div>}
             {showNotices&&selectedRole==="teacher"&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações de reservas</strong><button className={styles.tableAction} type="button" onClick={()=>setNotices(old=>old.map(n=>sameTeacher(n.teacher,username)?{...n,read:true}:n))}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
@@ -601,7 +730,7 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <ActiveRoleContent authToken={token} directorAccess={directionTitle==="Diretor"} role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
+            <ActiveRoleContent libraryWrite={libraryWrite} classIds={classIds.current} studentIds={studentIds.current} authToken={token} directorAccess={directionTitle==="Diretor"} role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</footer>
           </div>
         </section>
