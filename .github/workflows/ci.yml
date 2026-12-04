@@ -33,6 +33,25 @@ jobs:
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install playwright test
+      - name: Carga isolada de 1000 acessos
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/agenda-load-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ >/dev/null
+          node tests/load-login.mjs | tee load-report.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-report
+          path: load-report.json
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
