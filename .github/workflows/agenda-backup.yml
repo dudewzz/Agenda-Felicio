@@ -73,16 +73,7 @@ jobs:
               cat "$dump_dir/data.sql"
               echo "COMMIT;"
             } | docker exec -i supabase_db_agenda-restore psql -X -U postgres --set ON_ERROR_STOP=1 --set VERBOSITY=sqlstate >"$restore_dir/restore.log" 2>&1; then
-              grep -E '^ERROR: +[[:alnum:]]{5}
-            age --recipient "$BACKUP_RECIPIENT" --output "$RUNNER_TEMP/agenda-backup.tar.gz.age"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: agenda-backup-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/agenda-backup.tar.gz.age
-          if-no-files-found: error
-          retention-days: 14
- "$restore_dir/restore.log" || true
+              grep -E '^ERROR: +[[:alnum:]]{5}$' "$restore_dir/restore.log" || true
               echo "::error::A restauração da cópia no banco temporário falhou."
               exit 1
             fi
