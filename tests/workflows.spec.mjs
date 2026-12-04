@@ -42,7 +42,7 @@ test('bibliotecário registra empréstimo e devolução com responsável',async(
  const row=page.getByRole('row').filter({hasText:'Livro fictício CI'});
  await expect(row).toContainText('Registrado por: Professor Teste CI');
  await row.getByRole('button',{name:'Registrar devolução'}).click();
- await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Registrar devolução',exact:true}).click();
  await nav(page,'Histórico').click();
  await page.getByRole('button',{name:/Empréstimos registrados/}).click();
  await expect(page.getByRole('row').filter({hasText:'Livro fictício CI'})).toContainText('Professor Teste CI');
@@ -51,9 +51,9 @@ test('bibliotecário registra avisos repetidos de atraso',async({page})=>{
  await enter(page,'librarian');await nav(page,'Avisos').click();
  const row=page.getByRole('row').filter({hasText:'Dom Casmurro'});
  await row.getByRole('button',{name:'Registrar aviso',exact:true}).click();
- await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Registrar aviso',exact:true}).click();
  await row.getByRole('button',{name:'Registrar novo aviso'}).click();
- await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Registrar aviso',exact:true}).click();
  await expect(row.getByText(/Aviso:/)).toHaveCount(2);
 });
 test('bibliotecário não recebe menu de administração',async({page})=>{
