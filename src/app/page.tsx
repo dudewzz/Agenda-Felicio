@@ -542,7 +542,7 @@ export default function Home() {
   const [showNotices,setShowNotices]=useState(false);
   const [feedback,setFeedback]=useState("");
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
-  const myNotices=selectedRole==="teacher"?notices:[];
+  const myNotices=notices;
   const unread=myNotices.filter(n=>!n.read).length;
   const closingYear=useRef(false);
   async function closeSchoolYear(year:number,destinations:Record<string,string>):Promise<string|null>{
@@ -772,7 +772,7 @@ export default function Home() {
       setClasses({});setStudents({});setLoans([]);setLibraryCancellations([]);
       const data=[loadSchedule(session.access_token,profile).catch(()=>setScheduleError("Não foi possível carregar a agenda."))];
       setNotices([]);
-      if(role==="teacher")data.push(loadNotices(session.access_token,profile.id).catch(()=>setFeedback("Não foi possível carregar as notificações.")));
+      data.push(loadNotices(session.access_token,profile.id).catch(()=>setFeedback("Não foi possível carregar as notificações.")));
       if(role!=="teacher")data.push(loadLibrary(session.access_token).catch(()=>setFeedback("Não foi possível carregar a biblioteca.")));
       setAccessEvents([]);setYearHistory([]);
       const access=session.access_token;
@@ -826,7 +826,7 @@ export default function Home() {
         if(isDemoLoggedIn&&document.visibilityState==="visible"&&!reservationWrite.current&&!libraryBusy.current&&!structureBusy.current&&!savingSettings.current&&!closingYear.current){
           const tasks:Promise<unknown>[]=[loadSchedule(token,profile).catch(()=>{if(activeSession.current===token)setScheduleError("Não foi possível sincronizar a agenda. Tentaremos novamente.");})];
           if(selectedRole!=="teacher")tasks.push(loadLibrary(token));
-          if(selectedRole==="teacher")tasks.push(loadNotices(token,profile.id));
+          tasks.push(loadNotices(token,profile.id));
           if(selectedRole==="admin")tasks.push(loadAdminHistory(token));
           const results=await Promise.allSettled(tasks);
           if(!stopped&&activeSession.current===token&&results.some(r=>r.status==="rejected"))setFeedback("Alguns dados não foram sincronizados. Tentaremos novamente.");
@@ -868,7 +868,7 @@ export default function Home() {
           <header className={styles.topbar}>
             <div className={styles.breadcrumb}>Agenda Felício <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
-              {selectedRole==="teacher"&&<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>{setShowNotices(v=>!v);void loadNotices(token,profileId).catch(()=>setFeedback("Não foi possível carregar as notificações."));}}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
+              {<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>{setShowNotices(v=>!v);void loadNotices(token,profileId).catch(()=>setFeedback("Não foi possível carregar as notificações."));}}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
               <div className={styles.avatar}>{username.trim().charAt(0).toUpperCase()}</div>
             </div>
           </header>
@@ -876,7 +876,7 @@ export default function Home() {
           <div className={styles.dashboardContent}>
             {scheduleError&&<div role="alert" className={styles.infoStrip}>{scheduleError}</div>}
             {feedback&&<div role="status" className={styles.infoStrip}><Icon name="check" size={18}/><span>{feedback}</span><button type="button" className={styles.tableAction} onClick={()=>setFeedback("")}>Fechar</button></div>}
-            {showNotices&&selectedRole==="teacher"&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações de reservas</strong><button className={styles.tableAction} type="button" onClick={()=>void markNoticesRead()}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
+            {showNotices&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações</strong><button className={styles.tableAction} type="button" onClick={()=>void markNoticesRead()}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
             <div className={styles.dashboardHeading}>
               <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>{activeMenu === "Visão geral" ? `Olá, ${username.trim()}` : activeMenu}</h1></div>
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
