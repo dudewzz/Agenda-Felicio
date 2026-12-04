@@ -311,7 +311,7 @@ function AdminSettings({settings,setSettings,bookings}:ReservationProps) {
  {active==="Parâmetros da biblioteca"&&<><label>Prazo padrão em dias<input type="number" min={1} max={365} required value={draft.loanDays} onChange={e=>setDraft(d=>({...d,loanDays:Number(e.target.value)}))}/></label><p>O bibliotecário pode alterar o prazo em cada empréstimo. Avisos de atraso permanecem ativos.</p></>}
  {active==="Segurança e auditoria"&&<p>Autenticação e autorização no servidor ainda não implementadas. As contas e os registros são fictícios. Não utilize dados reais.</p>}
  {active==="Manutenção e dados"&&<p>Armazenamento local. Banco de dados e backups automáticos ainda não configurados.</p>}
- {active==="Dados da escola"&&<p>Escola Estadual Felício Pereira de Araújo · Kaavora</p>}
+ {active==="Dados da escola"&&<p>Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</p>}
  {editable&&<div className={styles.editorActions}><button className={styles.primaryAction} type="submit">Salvar configurações</button>{message&&<span role="status">{message}</span>}</div>}</form></section>}
  </div>;
 }
@@ -564,8 +564,8 @@ export default function Home() {
       <main className={styles.workspace}>
         <aside className={styles.sidebar}>
           <div className={styles.brandButton}>
-            <span className={styles.brandMark} role="img" aria-label="Logo Kaavora" />
-            <span className={styles.brandText}><strong>Kaavora</strong></span>
+            <span className={styles.brandMark} role="img" aria-label="Agenda Felício"><Icon name="calendar" size={28}/></span>
+            <span className={styles.brandText}><strong>Agenda Felício</strong></span>
           </div>
           <div className={styles.sidebarLabel}>ÁREA DE TRABALHO</div>
           <nav className={styles.navigation} aria-label="Navegação principal">
@@ -583,7 +583,7 @@ export default function Home() {
 
         <section className={styles.dashboard}>
           <header className={styles.topbar}>
-            <div className={styles.breadcrumb}>Kaavora <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
+            <div className={styles.breadcrumb}>Agenda Felício <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
               <span className={styles.demoPill}><span /> AMBIENTE DE TESTE</span>
               {selectedRole==="teacher"&&<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>setShowNotices(v=>!v)}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
@@ -602,7 +602,7 @@ export default function Home() {
             </div>
 
             <ActiveRoleContent authToken={token} directorAccess={directionTitle==="Diretor"} role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
-            <footer className={styles.dashboardFooter}>Kaavora · Escola Estadual Felício Pereira de Araújo</footer>
+            <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</footer>
           </div>
         </section>
       </main>
@@ -613,8 +613,8 @@ export default function Home() {
     <main className={styles.loginPage}>
       <section className={styles.loginBrandPanel}>
         <div className={styles.loginBrand}>
-          <span className={styles.brandMark} role="img" aria-label="Logo Kaavora" />
-          <span><strong>Kaavora</strong></span>
+          <span className={styles.brandMark} role="img" aria-label="Agenda Felício"><Icon name="calendar" size={28}/></span>
+          <span><strong>Agenda Felício</strong></span>
         </div>
         <div className={styles.loginIntro}>
           <span className={styles.loginEyebrow}>GESTÃO ESCOLAR</span>
@@ -654,7 +654,7 @@ export default function Home() {
           </form>}
           <div className={styles.loginHint}><Icon name="info" size={16}/><span>Autenticação individual. Em caso de perda da senha, procure a administração.</span></div>
         </div>
-        <div className={styles.loginCopyright}>Kaavora <span>·</span> Ambiente de teste</div>
+        <div className={styles.loginCopyright}>Desenvolvido por Kaavora <span>·</span> Ambiente de teste</div>
       </section>
     </main>
   );
