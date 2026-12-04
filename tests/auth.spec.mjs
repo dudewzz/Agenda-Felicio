@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import {createHash} from 'node:crypto';
 import { mockAuth, login } from './mock-auth.mjs';
 
 const base = 'http://127.0.0.1:3000';
@@ -20,7 +21,7 @@ test('conta inativa não abre painel',async({page})=>{
  await expect(page.locator('p[role="alert"]')).toContainText('Não foi possível entrar');
 });
 test('primeiro acesso exige troca de senha',async({page})=>{
- await mockAuth(page,{profile:{must_change_password:true}});await page.goto(base);await login(page);
+ await mockAuth(page,{profile:{must_change_password:true}});await mockBreachCheck(page);await page.goto(base);await login(page);
  await expect(page.getByRole('heading',{name:'Alterar senha inicial'})).toBeVisible();
  await page.getByLabel('Nova senha',{exact:true}).fill('Fixture-Nova-123456!');
  await page.getByLabel('Confirme a senha').fill('Diferente-123456!');
@@ -43,3 +44,25 @@ test('tela de acesso em dispositivo móvel',async({page})=>{
  await expect(page.getByLabel('Nome cadastrado')).toBeVisible();
  await expect(page.getByLabel('Chave de acesso ou senha pessoal')).toBeVisible();
 });
+
+async function mockBreachCheck(page,mode='clean'){
+ await page.route('https://api.pwnedpasswords.com/range/**',async route=>{
+  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'add-padding'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  const hash=createHash('sha1').update('Fixture-Nova-123456!').digest('hex').toUpperCase();
+  const suffix=hash.slice(5);
+  expect(new URL(route.request().url()).pathname).toBe('/range/'+hash.slice(0,5));
+  return route.fulfill({status:mode==='unavailable'?503:200,headers,contentType:'text/plain',body:mode==='leaked'?suffix+':50':suffix+':0'});
+ });
+}
+for(const mode of ['leaked','unavailable']){
+ test('troca inicial bloqueada quando consulta de vazamento está '+mode,async({page})=>{
+  await mockAuth(page,{profile:{must_change_password:true}});
+  await mockBreachCheck(page,mode);await page.goto(base);await login(page);
+  await page.getByLabel('Nova senha',{exact:true}).fill('Fixture-Nova-123456!');
+  await page.getByLabel('Confirme a senha').fill('Fixture-Nova-123456!');
+  await page.getByRole('button',{name:'Alterar senha',exact:true}).click();
+  await expect(page.locator('p[role="alert"]')).toContainText(mode==='leaked'?'apareceu em vazamentos':'Não foi possível verificar');
+  await expect(page.getByRole('heading',{name:'Alterar senha inicial'})).toBeVisible();
+ });
+}
