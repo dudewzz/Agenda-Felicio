@@ -599,7 +599,18 @@ export default function Home() {
           <h1>Reservas e biblioteca escolar</h1>
           
         </div>
-        <div className={styles.profileChooser}><span className={styles.profileLabel}>ACESSO INDIVIDUAL</span><p>Seu perfil é definido pela administração escolar.</p></div>
+        <div className={styles.profileChooser}>
+          <span className={styles.profileLabel}>PERFIS DE ACESSO</span>
+          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("admin"); setActiveMenu("Visão geral"); }}>
+            <span className={styles.profileIcon}><Icon name="settings" size={21} /></span><span><strong>Administrador</strong><small>Direção escolar</small></span>
+          </div>
+          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("librarian"); setActiveMenu("Visão geral"); }}>
+            <span className={styles.profileIcon}><Icon name="book" size={21} /></span><span><strong>Bibliotecário</strong><small>Gestão da biblioteca</small></span>
+          </div>
+          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("teacher"); setActiveMenu("Visão geral"); }}>
+            <span className={styles.profileIcon}><Icon name="notebook" size={21} /></span><span><strong>Professor</strong><small>Agendamento de espaços</small></span>
+          </div>
+        </div>
         <div className={styles.loginBrandFooter}>Escola Estadual Felício Pereira de Araújo</div>
       </section>
 
