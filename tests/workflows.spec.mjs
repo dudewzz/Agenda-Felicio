@@ -71,5 +71,5 @@ test('encerramento exige revisão e bloqueia formando com empréstimo',async({pa
  const close=page.getByRole('button',{name:'Encerrar ano letivo'});
  await expect(close).toBeDisabled();await page.getByLabel(/Revisei todos/).check();
  await page.getByLabel(/Digite o ano 2026/).fill('2026');await expect(close).toBeDisabled();
- await expect(page.getByRole('alert')).toContainText('empréstimos pendentes');
+ await expect(page.locator('p[role="alert"]')).toContainText('empréstimos pendentes');
 });
