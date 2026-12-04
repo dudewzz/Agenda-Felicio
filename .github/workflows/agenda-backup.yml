@@ -32,7 +32,13 @@ jobs:
           version: latest
 
       - name: Instalar age
-        run: sudo apt-get update -qq && sudo apt-get install -y age
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $archive" | sha256sum --check
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
 
       - name: Exportar e criptografar
         shell: bash
