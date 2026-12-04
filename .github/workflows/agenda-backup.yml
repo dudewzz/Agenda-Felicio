@@ -62,6 +62,7 @@ jobs:
             trap 'if [[ -f "$restore_dir/supabase/config.toml" ]]; then (cd "$restore_dir" && supabase stop --no-backup) >/dev/null 2>&1 || true; fi; rm -rf -- "$restore_dir" "$dump_dir"' EXIT
             pushd "$restore_dir" >/dev/null
             supabase init
+            if [[ ! -f supabase/config.toml ]]; then supabase config convert --to toml; fi
             sed -i 's/^project_id = .*/project_id = "agenda-restore"/; s/^major_version = .*/major_version = 17/' supabase/config.toml
             supabase db start
             popd >/dev/null
