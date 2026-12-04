@@ -503,7 +503,10 @@ export default function Home() {
     event.preventDefault();if(busy||!username.trim()||!password)return;
     setBusy(true);setAuthError("");
     try{
-      const session=await authRequest("/auth/v1/token?grant_type=password","POST","",{email:username.trim(),password});
+      const login=username.normalize("NFKC").trim().replace(/\s+/g," ");
+      const hash=login.includes("@")?"":Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(login.toLocaleLowerCase("pt-BR"))))).map(n=>n.toString(16).padStart(2,"0")).join("");
+      const email=login.includes("@")?login:hash.slice(0,48)+"@accounts.agenda-felicio.invalid";
+      const session=await authRequest("/auth/v1/token?grant_type=password","POST","",{email,password});
       const profile=await readProfile(session.access_token);
       setToken(session.access_token);setExpires(Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000);setPassword("");
       if(profile.must_change_password){setChangeRequired(true);return;}
@@ -626,8 +629,8 @@ export default function Home() {
             <label htmlFor="confirm-password">Confirme a senha</label><input id="confirm-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/>
             <button className={styles.loginSubmit} disabled={busy} type="submit">{busy?"Salvando...":"Alterar senha"}</button><button type="button" onClick={()=>void logout()} disabled={busy}>Sair</button>
           </form>:<form className={styles.loginForm} onSubmit={handleLogin}>
-            <label htmlFor="username">E-mail</label><input id="username" type="email" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required/>
-            <label htmlFor="password">Senha</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+            <label htmlFor="username">Nome cadastrado</label><input id="username" type="text" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required/>
+            <label htmlFor="password">Chave de acesso ou senha pessoal</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
             <button className={styles.loginSubmit} type="submit" disabled={!loaded||busy||!username.trim()||!password}>{busy?"Entrando...":"Entrar"} <Icon name="chevron" size={17}/></button>
           </form>}
           <div className={styles.loginHint}><Icon name="info" size={16}/><span>Autenticação individual. Em caso de perda da senha, procure a administração.</span></div>
