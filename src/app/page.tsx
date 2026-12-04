@@ -237,7 +237,10 @@ function AdminOverview({setActiveMenu,bookings,users,spaces,loans,libraryCancell
 
 function AdminUsers({authToken,directorAccess}:ReservationProps) {
  const [showForm,setShowForm]=useState(false),[name,setName]=useState(""),[role,setRole]=useState("teacher"),[search,setSearch]=useState("");
- const [created,setCreated]=useState<{name:string;key:string}|null>(null);
+ type StaffAction="reset_password"|"deactivate";
+ const [created,setCreated]=useState<{name:string;key:string;reset?:boolean}|null>(null);
+ const [confirmation,setConfirmation]=useState<{id:string;name:string;action:StaffAction}|null>(null);
+ const [notice,setNotice]=useState("");
  const [error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [accounts,setAccounts]=useState<{id:string;name:string;role:string;active:boolean;must_change_password:boolean}[]>([]);
  const base="https://edzngzgqpchvdltwwgaa.supabase.co",key="sb_publishable_fRVr2drUir3mHUpB4VbFNw_t2T2wloj";
@@ -259,12 +262,33 @@ function AdminUsers({authToken,directorAccess}:ReservationProps) {
      try{await loadAccounts();}catch{setError("Conta criada. Não foi possível atualizar a lista; reabra esta página.");}
    }catch(e){setError(e instanceof Error?e.message:"Falha no cadastro.");}finally{setBusy(false);}
  }
+ async function manageUser(){
+   if(busy||!confirmation||!authToken||!directorAccess)return;
+   const target=confirmation;
+   setBusy(true);setError("");setNotice("");setCreated(null);
+   try{
+     const response=await fetch(base+"/functions/v1/staff-manage",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+authToken,"Content-Type":"application/json"},body:JSON.stringify({id:target.id,action:target.action}),cache:"no-store"});
+     const result=await response.json();
+     if(!response.ok||typeof result.name!=="string"||(target.action==="reset_password"&&typeof result.key!=="string"))throw new Error(result.error||"Não foi possível alterar a conta.");
+     setConfirmation(null);
+     if(target.action==="reset_password")setCreated({name:result.name,key:result.key,reset:true});
+     else setNotice("Conta desativada: "+result.name+". O histórico foi mantido.");
+     setAccounts(rows=>rows.map(row=>row.id===target.id ? {...row,...(target.action==="reset_password"?{must_change_password:true}:{active:false})} : row));
+     try{await loadAccounts();}catch{setError("Alteração salva. Se necessário, reabra esta página para atualizar a lista.");}
+   }catch(e){setConfirmation(null);setError(e instanceof Error?e.message:"Não foi possível confirmar a alteração.");}finally{setBusy(false);}
+ }
  const visible=accounts.filter(u=>(u.name+" "+labels[u.role]).toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")));
- return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DE ACESSO" title="Usuários" description="Contas individuais autenticadas."/><div className={styles.sectionActionRow}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{setShowForm(v=>!v);setCreated(null);setName("");setError("");}}><Icon name="plus" size={16}/> Novo usuário</button></div>
+ return <div className={styles.roleContent}><SectionTitle eyebrow="GESTÃO DE ACESSO" title="Usuários" description="Contas individuais autenticadas."/><div className={styles.sectionActionRow}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{setShowForm(v=>!v);setConfirmation(null);setCreated(null);setNotice("");setName("");setError("");}}><Icon name="plus" size={16}/> Novo usuário</button></div>
  {showForm&&<form className={styles.inlineEditor} onSubmit={createUser}><h3>Criar conta individual</h3><label>Nome completo<input value={name} onChange={e=>setName(e.target.value)} required maxLength={160} placeholder="Nome completo"/></label><label>Perfil<select value={role} onChange={e=>setRole(e.target.value)}><option value="teacher">Professor</option><option value="librarian">Bibliotecário</option>{directorAccess&&<><option value="director">Diretor</option><option value="deputy">Vice-diretor</option></>}</select></label><p>Uma chave inicial será gerada. Entregue-a de forma privada ao funcionário.</p><div className={styles.editorActions}><button type="button" className={styles.secondaryAction} disabled={busy} onClick={()=>setShowForm(false)}>Cancelar</button><button disabled={busy} className={styles.primaryAction}>{busy?"Criando...":"Criar usuário e chave"}</button></div></form>}
- {created&&<div className={styles.generatedKey}><div><strong>Chave inicial para {created.name}</strong><small>Copie e entregue em particular. A senha deverá ser alterada no primeiro acesso.</small></div><code style={{overflowWrap:"anywhere"}}>{created.key}</code><button type="button" className={styles.secondaryAction} onClick={()=>navigator.clipboard?.writeText(created.key)}>Copiar</button><button type="button" className={styles.secondaryAction} onClick={()=>setCreated(null)}>Ocultar chave</button></div>}
+ {created&&<div className={styles.generatedKey}><div><strong>{created.reset?"Senha temporária para ":"Chave inicial para "}{created.name}</strong><small>Copie e entregue em particular. A senha deverá ser alterada no primeiro acesso.</small></div><code style={{overflowWrap:"anywhere"}}>{created.key}</code><button type="button" className={styles.secondaryAction} onClick={()=>navigator.clipboard?.writeText(created.key)}>Copiar</button><button type="button" className={styles.secondaryAction} onClick={()=>setCreated(null)}>Ocultar chave</button></div>}
+ {notice&&<div role="status" className={styles.infoStrip}>{notice}</div>}
+ {confirmation&&<section className={styles.inlineEditor} aria-labelledby="staff-confirmation-title">
+   <h3 id="staff-confirmation-title">{confirmation.action==="reset_password"?"Redefinir senha":"Desativar conta"}: {confirmation.name}</h3>
+   <p>{confirmation.action==="reset_password"?"A senha anterior deixará de funcionar e as sessões serão encerradas. Entregue a nova senha temporária em particular.":"A pessoa perderá o acesso e as sessões serão encerradas. O histórico não será apagado."}</p>
+   <div className={styles.editorActions}><button type="button" className={styles.secondaryAction} disabled={busy} onClick={()=>setConfirmation(null)}>Cancelar</button><button type="button" className={styles.primaryAction} disabled={busy} onClick={manageUser}>{busy?"Salvando…":confirmation.action==="reset_password"?"Gerar senha temporária":"Confirmar desativação"}</button></div>
+ </section>}
  {error&&<div role="alert" className={styles.infoStrip}>{error}</div>}
- <div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input placeholder="Buscar por nome ou perfil" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className={styles.filterChip}>{visible.length} usuários</span></div><div className={styles.panel}><div className={styles.tableHeading}><strong>Contas da plataforma</strong><span className={styles.chartBadge}>Autenticação real</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>ACESSO</th></tr></thead><tbody>{visible.map(user=><tr key={user.id}><td><strong>{user.name}</strong></td><td>{labels[user.role]}</td><td><span className={user.active&&!user.must_change_password?styles.statusActive:styles.statusPending}>{!user.active?"Desativado":user.must_change_password?"Aguardando primeiro acesso":"Ativo"}</span></td><td>Conta individual</td></tr>)}</tbody></table></div></div><div className={styles.infoStrip}><Icon name="lock" size={18}/><span>Redefinição de senha e desativação ainda indisponíveis neste painel.</span></div></div>;
+ <div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input placeholder="Buscar por nome ou perfil" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className={styles.filterChip}>{visible.length} usuários</span></div><div className={styles.panel}><div className={styles.tableHeading}><strong>Contas da plataforma</strong><span className={styles.chartBadge}>Autenticação real</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>AÇÕES</th></tr></thead><tbody>{visible.map(user=><tr key={user.id}><td><strong>{user.name}</strong></td><td>{labels[user.role]}</td><td><span className={user.active&&!user.must_change_password?styles.statusActive:styles.statusPending}>{!user.active?"Desativado":user.must_change_password?"Aguardando primeiro acesso":"Ativo"}</span></td><td>{directorAccess&&user.active&&["deputy","teacher","librarian"].includes(user.role)?<div className={styles.editorActions}>{(["reset_password","deactivate"] as const).map(action=><button key={action} type="button" disabled={busy} className={styles.secondaryAction} onClick={()=>{setConfirmation({id:user.id,name:user.name,action});setShowForm(false);setCreated(null);setError("");setNotice("");}}>{action==="reset_password"?"Redefinir senha":"Desativar conta"}</button>)}</div>:<span>Sem ações</span>}</td></tr>)}</tbody></table></div></div></div>;
 }
 
 function AdminClasses({classes,students,loans,structureWrite,libraryWrite,classIds,studentIds}:ReservationProps) {

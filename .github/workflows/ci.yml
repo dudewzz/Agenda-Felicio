@@ -29,8 +29,11 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check supabase/functions/staff-create/index.ts
+      - run: deno check supabase/functions/staff-manage/index.ts
+      - run: node --experimental-strip-types --test tests/staff-edge.unit.mjs
       - run: npm audit --omit=dev --audit-level=high
-      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2 @electric-sql/pglite@0.6.1
+      - run: node database/tests/staff-account-management.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install playwright test
       - name: Carga isolada de 1000 acessos
