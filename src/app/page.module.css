@@ -1535,11 +1535,11 @@
 .attentionItem:hover { background:#f6f9ff; }
 
 /* Identidade institucional */
-.brandMark, .loginBrand .brandMark { background: #fff url('/kaavora-logo.svg') center / contain no-repeat; flex-shrink: 0; border-radius: 8px; }
+.brandMark, .loginBrand .brandMark { background: #b91c1c; color: #fff; flex-shrink: 0; border-radius: 8px; }
 .loginBrandPanel { background: radial-gradient(circle at 12% 82%,rgba(255,255,255,.12),transparent 19rem),linear-gradient(150deg,#27272a,#171717 58%,#080808); }
 .loginSubmit { background: linear-gradient(100deg,#171717,#b91c24); }
 
-.brandMark, .loginBrand .brandMark { background-color:#000; }
+.brandMark, .loginBrand .brandMark { background-color:#b91c1c; color:#fff; }
 
 /* Kaavora: marca monocromática com acento vermelho; verde reservado a estados positivos. */
 .loginBrandPanel { background: radial-gradient(circle at 10% 90%,rgba(185,28,36,.17),transparent 24rem),linear-gradient(145deg,#27272a,#111111 65%,#080808); }
