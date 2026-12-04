@@ -625,6 +625,9 @@ export default function Home() {
   const [profileId,setProfileId]=useState("");
   const reservationWrite=useRef(false);
   const activeSession=useRef("");
+  const restoreStarted=useRef(false);
+  const [restoringSession,setRestoringSession]=useState(true);
+  const [restoreError,setRestoreError]=useState(false);
   const [scheduleError,setScheduleError]=useState("");
   const reservationStatuses={pending:"Pendente",confirmed:"Confirmada",refused:"Recusada",cancelled:"Cancelada",used:"Utilizada",unused:"Não utilizada"} as const;
   async function rpc(access:string,name:string,args:object){
@@ -808,15 +811,28 @@ export default function Home() {
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
 
+  const sessionKey="agenda-felicio:session";
+  const menuKey="agenda-felicio:menu";
+
+  function saveSession(session:{access_token:string;refresh_token:string;expires_in:number}){
+    const saved={access:session.access_token,refresh:session.refresh_token,expiresAt:Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000};
+    sessionStorage.setItem(sessionKey,JSON.stringify(saved));
+    return saved;
+  }
+
+  async function refreshSession(refresh:string){
+    return authRequest("/auth/v1/token?grant_type=refresh_token","POST","",{refresh_token:refresh});
+  }
+
   async function authRequest(path:string,method:string,access:string="",body?:object){
     const response=await fetch(authUrl+path,{method,headers:{apikey:apiKey,"Content-Type":"application/json",...(access?{Authorization:"Bearer "+access}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
-    if(!response.ok)throw new Error("Falha na autenticação");
+    if(!response.ok)throw Object.assign(new Error("Falha na requisição"),{status:response.status});
     return response.status===204?null:response.json();
   }
   async function readProfile(access:string){
     const user=await authRequest("/auth/v1/user","GET",access);
     const rows=await authRequest("/rest/v1/staff_profiles?select=id,name,role,active,must_change_password&id=eq."+encodeURIComponent(user.id),"GET",access);
-    if(!Array.isArray(rows)||rows.length!==1||!rows[0].active||!["director","deputy","teacher","librarian"].includes(rows[0].role))throw new Error("Acesso negado");
+    if(!Array.isArray(rows)||rows.length!==1||!rows[0].active||!["director","deputy","teacher","librarian"].includes(rows[0].role))throw Object.assign(new Error("Acesso negado"),{status:403});
     return rows[0] as {id:string;name:string;role:string;active:boolean;must_change_password:boolean};
   }
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -828,26 +844,63 @@ export default function Home() {
       const email=login.includes("@")?login:hash.slice(0,48)+"@accounts.agenda-felicio.invalid";
       const session=await authRequest("/auth/v1/token?grant_type=password","POST","",{email,password});
       const profile=await readProfile(session.access_token);
-      activeSession.current=session.access_token;setProfileId(profile.id);
-      setToken(session.access_token);setExpires(Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000);setPassword("");
+      const saved=saveSession(session);
+      setPassword("");
+      await openSession(saved,profile,"Visão geral",true);
+    }catch{setToken("");setPassword("");setAuthError("Não foi possível entrar. Confira suas credenciais ou procure a administração.");}finally{setBusy(false);}
+  }
+  async function openSession(saved:{access:string;expiresAt:number},profile:Awaited<ReturnType<typeof readProfile>>,menu:string,recordAccess=false){
+      const access=saved.access;
+      activeSession.current=access;
+      setProfileId(profile.id);
+      setToken(access);
+      setExpires(saved.expiresAt);
       if(profile.must_change_password){setChangeRequired(true);return;}
       const role:RoleKey=profile.role==="director"||profile.role==="deputy"?"admin":profile.role==="teacher"?"teacher":"librarian";
       setBookings([]);setSpaces([]);setUsers([]);
       setClasses({});setStudents({});setLoans([]);setLibraryCancellations([]);
-      const data=[loadSchedule(session.access_token,profile).catch(()=>setScheduleError("Não foi possível carregar a agenda."))];
+      const data=[loadSchedule(access,profile).catch(()=>setScheduleError("Não foi possível carregar a agenda."))];
       setNotices([]);
-      data.push(loadNotices(session.access_token,profile.id).catch(()=>setFeedback("Não foi possível carregar as notificações.")));
-      if(role!=="teacher")data.push(loadLibrary(session.access_token).catch(()=>setFeedback("Não foi possível carregar a biblioteca.")));
+      data.push(loadNotices(access,profile.id).catch(()=>setFeedback("Não foi possível carregar as notificações.")));
+      if(role!=="teacher")data.push(loadLibrary(access).catch(()=>setFeedback("Não foi possível carregar a biblioteca.")));
       setAccessEvents([]);setYearHistory([]);
-      const access=session.access_token;
       data.push((async()=>{
-        await rpc(access,"record_school_access",{}).catch(()=>setFeedback("Não foi possível registrar este acesso."));
+        if(recordAccess)await rpc(access,"record_school_access",{}).catch(()=>setFeedback("Não foi possível registrar este acesso."));
         if(role==="admin")await loadAdminHistory(access).catch(()=>setFeedback("Não foi possível carregar o histórico administrativo."));
       })());
       await Promise.all(data);
-      setUsername(profile.name);setSelectedRole(role);setDirectionTitle(profile.role==="deputy"?"Vice-diretor":"Diretor");setActiveMenu("Visão geral");setIsDemoLoggedIn(true);
-    }catch{setToken("");setPassword("");setAuthError("Não foi possível entrar. Confira suas credenciais ou procure a administração.");}finally{setBusy(false);}
+      if(activeSession.current!==access)return;
+      setUsername(profile.name);setSelectedRole(role);setDirectionTitle(profile.role==="deputy"?"Vice-diretor":"Diretor");setActiveMenu(roles[role].menu.some(item=>item.label===menu)?menu:"Visão geral");setIsDemoLoggedIn(true);
   }
+
+  useEffect(()=>{
+    if(restoreStarted.current)return;
+    restoreStarted.current=true;
+    async function restore(){
+      try{
+        const stored=sessionStorage.getItem(sessionKey);
+        if(!stored)return;
+        let saved=JSON.parse(stored) as {access:string;refresh:string;expiresAt:number};
+        if(Date.now()+60000>=saved.expiresAt)saved=saveSession(await refreshSession(saved.refresh));
+        const profile=await readProfile(saved.access);
+        await openSession(saved,profile,sessionStorage.getItem(menuKey)||"Visão geral");
+      }catch(error){
+        const status=(error as {status?:number}).status;
+        if(error instanceof SyntaxError||status===400||status===401||status===403){
+          sessionStorage.removeItem(sessionKey);
+          sessionStorage.removeItem(menuKey);
+        }else setRestoreError(true);
+      }finally{
+        setRestoringSession(false);
+      }
+    }
+    void restore();
+  },[]);
+
+  useEffect(()=>{
+    if(isDemoLoggedIn)sessionStorage.setItem(menuKey,activeMenu);
+  },[isDemoLoggedIn,activeMenu]);
+
   async function changeInitialPassword(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy||!token)return;
     if(newPassword.length<12||newPassword.length>72||newPassword!==confirmPassword){setAuthError("Use uma senha de 12 a 72 caracteres e confirme corretamente.");return;}
@@ -873,6 +926,8 @@ export default function Home() {
     }catch{setAuthError("Não foi possível confirmar a troca. Saia e entre novamente ou procure a administração.");}finally{setNewPassword("");setConfirmPassword("");setBusy(false);}
   }
   async function logout(){
+    sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(menuKey);
     const access=token;activeSession.current="";setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
     if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
   }
@@ -883,10 +938,22 @@ export default function Home() {
       if(stopped||running||activeSession.current!==token)return;
       running=true;
       try{
-        if(Date.now()>=expires)throw new Error("Sessão expirada");
+        if(Date.now()+60000>=expires){
+          if(reservationWrite.current||libraryBusy.current||structureBusy.current||savingSettings.current||closingYear.current)return;
+          const stored=sessionStorage.getItem(sessionKey);
+          if(!stored)throw Object.assign(new Error("Sessão encerrada"),{status:401});
+          const saved=JSON.parse(stored) as {refresh:string};
+          const session=await refreshSession(saved.refresh);
+          if(stopped||activeSession.current!==token)return;
+          const next=saveSession(session);
+          activeSession.current=next.access;
+          setToken(next.access);
+          setExpires(next.expiresAt);
+          return;
+        }
         const profile=await readProfile(token);
         if(stopped||activeSession.current!==token)return;
-        if(isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw new Error("Perfil alterado");
+        if(isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw Object.assign(new Error("Perfil alterado"),{status:403});
         if(isDemoLoggedIn&&document.visibilityState==="visible"&&!reservationWrite.current&&!libraryBusy.current&&!structureBusy.current&&!savingSettings.current&&!closingYear.current){
           const tasks:Promise<unknown>[]=[loadSchedule(token,profile).catch(()=>{if(activeSession.current===token)setScheduleError("Não foi possível sincronizar a agenda. Tentaremos novamente.");})];
           if(selectedRole!=="teacher")tasks.push(loadLibrary(token));
@@ -896,7 +963,13 @@ export default function Home() {
           if(!stopped&&activeSession.current===token&&results.some(r=>r.status==="rejected"))setFeedback("Alguns dados não foram sincronizados. Tentaremos novamente.");
         }
       }
-      catch{if(!stopped&&activeSession.current===token){activeSession.current="";setToken("");setIsDemoLoggedIn(false);setChangeRequired(false);setSelectedRole(null);setUsername("");setAuthError("Sessão encerrada. Entre novamente.");}}
+      catch(error){
+        if(stopped||activeSession.current!==token)return;
+        const status=(error as {status?:number}).status;
+        if(status===400||status===401||status===403){
+          void logout().then(()=>setAuthError("Sessão encerrada. Entre novamente."));
+        }else setFeedback("Não foi possível verificar a sessão. Tentaremos novamente.");
+      }
       finally{running=false;}
     }
     const onVisible=()=>{if(document.visibilityState==="visible")void verify();};
@@ -905,6 +978,13 @@ export default function Home() {
     document.addEventListener("visibilitychange",onVisible);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",onVisible);document.removeEventListener("visibilitychange",onVisible);};
   },[token,expires,isDemoLoggedIn,selectedRole]);
+
+  if(restoringSession||restoreError){
+    return <main className={styles.workspace}><section className={styles.panel} role="status">
+      <h1>{restoringSession?"Carregando sua sessão…":"Não foi possível carregar sua sessão."}</h1>
+      {restoreError&&<button type="button" className={styles.primaryAction} onClick={()=>window.location.reload()}>Tentar novamente</button>}
+    </section></main>;
+  }
 
   if (currentRole && activeItem && isDemoLoggedIn) {
     return (
