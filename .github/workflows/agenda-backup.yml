@@ -57,6 +57,46 @@ jobs:
           for file in roles.sql schema.sql data.sql; do
             test -s "$dump_dir/$file"
           done
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            restore_dir="$(mktemp -d)"
+            trap 'if [[ -f "$restore_dir/supabase/config.toml" ]]; then (cd "$restore_dir" && supabase stop --no-backup) >/dev/null 2>&1 || true; fi; rm -rf -- "$restore_dir" "$dump_dir"' EXIT
+            pushd "$restore_dir" >/dev/null
+            supabase init
+            sed -i 's/^project_id = .*/project_id = "agenda-restore"/; s/^major_version = .*/major_version = 17/' supabase/config.toml
+            supabase db start
+            popd >/dev/null
+
+            if ! {
+              echo "BEGIN;"
+              cat "$dump_dir/roles.sql" "$dump_dir/schema.sql"
+              echo "SET session_replication_role = replica;"
+              cat "$dump_dir/data.sql"
+              echo "COMMIT;"
+            } | docker exec -i supabase_db_agenda-restore psql -X -U postgres --set ON_ERROR_STOP=1 --set VERBOSITY=sqlstate >"$restore_dir/restore.log" 2>&1; then
+              grep -E '^ERROR: +[[:alnum:]]{5}
+            age --recipient "$BACKUP_RECIPIENT" --output "$RUNNER_TEMP/agenda-backup.tar.gz.age"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agenda-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agenda-backup.tar.gz.age
+          if-no-files-found: error
+          retention-days: 14
+ "$restore_dir/restore.log" || true
+              echo "::error::A restauração da cópia no banco temporário falhou."
+              exit 1
+            fi
+
+            docker exec supabase_db_agenda-restore psql -X -U postgres --set ON_ERROR_STOP=1 --command "
+              SELECT
+                (SELECT count(*) FROM auth.users) AS contas,
+                (SELECT count(*) FROM public.classes) AS turmas,
+                (SELECT count(*) FROM public.students) AS alunos,
+                (SELECT count(*) FROM public.reservations) AS reservas,
+                (SELECT count(*) FROM public.loans) AS emprestimos;
+            "
+          fi
+
           tar -C "$dump_dir" -czf - roles.sql schema.sql data.sql |
             age --recipient "$BACKUP_RECIPIENT" --output "$RUNNER_TEMP/agenda-backup.tar.gz.age"
 
