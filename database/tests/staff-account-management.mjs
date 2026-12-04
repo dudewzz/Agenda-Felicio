@@ -31,7 +31,9 @@ async function update(actor,target,action,password=false) {
     await database.exec('commit');
   }catch(e){await database.exec('rollback');throw e;}
 }
+await database.exec('set role service_role');
 assert.equal((await database.query('select public.staff_management_ready() as ready')).rows[0].ready,true);
+await database.exec('reset role');
 assert.deepEqual((await database.query("select has_function_privilege('authenticated','public.staff_management_ready()','execute') as auth, has_function_privilege('service_role','public.staff_management_ready()','execute') as service")).rows[0],{auth:false,service:true});
 for(const [actor,target] of [[deputy,teacher],[teacher,librarian],[director,director],[director,otherDirector],[expiredDirector,teacher],[unreadyDirector,teacher]]) {
   await assert.rejects(update(actor,target,'reset_password',true),{code:'42501'});

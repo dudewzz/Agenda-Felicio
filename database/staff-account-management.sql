@@ -58,9 +58,11 @@ create trigger kaavora_staff_management
 create function public.staff_management_ready() returns boolean
 language sql stable set search_path = '' as $$
   select exists (
-    select 1 from pg_catalog.pg_trigger
-    where tgrelid = 'auth.users'::regclass
-      and tgname = 'kaavora_staff_management' and tgenabled in ('O', 'A')
+    select 1 from pg_catalog.pg_trigger t
+    join pg_catalog.pg_class c on c.oid = t.tgrelid
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'auth' and c.relname = 'users'
+      and t.tgname = 'kaavora_staff_management' and t.tgenabled in ('O', 'A')
   )
 $$;
 revoke all on function public.staff_management_ready() from public, anon, authenticated;
