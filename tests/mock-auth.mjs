@@ -46,7 +46,8 @@ export async function mockAuth(page, options={}) {
       }
       return json({error:'Ação inválida.'},400);
     }
-    if(path==='/rest/v1/spaces')return json([{id:'room',name:'Sala de informática',active:true}]);
+    if(path==='/rest/v1/spaces')return json([{id:'room',name:'Sala de informática',active:true,space_type:'Sala',capacity:'30'}]);
+    if(path==='/rest/v1/rpc/reservation_closing_actors')return json(reservations.filter(r=>r.closed_at).map(r=>({reservation_id:r.id,actor_name:profile.name,actor_role:profile.role})));
     if(path==='/rest/v1/school_slots')return json([{id:1,starts:'07:00',ends:'07:50',enabled:true}]);
     if(path==='/rest/v1/school_settings')return json([{opens:'07:00',closes:'17:30',saturday:false,loan_days:7}]);
     if(path==='/rest/v1/reservations')return json(reservations);
@@ -71,7 +72,7 @@ export async function mockAuth(page, options={}) {
     }
     if(path==='/rest/v1/rpc/change_reservation'){
       const {p_id,p_status,p_reason}=req.postDataJSON(),row=reservations.find(r=>r.id===p_id);
-      Object.assign(row,{status:p_status,reason:p_reason});return json(null);
+      Object.assign(row,{status:p_status,reason:p_reason,closed_at:'2026-12-03T15:00:00Z'});return json(null);
     }
     if(path==='/rest/v1/rpc/create_loan'){
       const {p_student,p_book,p_due}=req.postDataJSON();
