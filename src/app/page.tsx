@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import type { FormEvent } from "react";
 import styles from "./page.module.css";
 
@@ -328,20 +328,45 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [isDemoLoggedIn, setIsDemoLoggedIn] = useState(false);
   const [bookings,setBookings]=useState<Booking[]>(initialBookings);
+  type Notice={id:string;teacher:string;text:string;read:boolean};
+  const [notices,setNotices]=useState<Notice[]>([]);
+  const [loaded,setLoaded]=useState(false);
+  const [storageError,setStorageError]=useState(false);
+  const [showNotices,setShowNotices]=useState(false);
+  const [feedback,setFeedback]=useState("");
+  useEffect(()=>{
+    try {
+      const raw=localStorage.getItem("kaavora-reservas-v1");
+      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);}}
+    } catch {setStorageError(true);}
+    setLoaded(true);
+  },[]);
+  useEffect(()=>{
+    if(!loaded)return;
+    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices}));}
+    catch {setStorageError(true);}
+  },[bookings,notices,loaded]);
+  useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
+  const myNotices=selectedRole==="teacher"?notices.filter(n=>sameTeacher(n.teacher,username)):[];
+  const unread=myNotices.filter(n=>!n.read).length;
   function createBookings(items:Booking[]) {
     if(selectedRole!=="teacher"||items.some(item=>!schoolSpaces.includes(item.space)||!schoolSlots.includes(item.time)||item.date<todayKey()||bookings.some(b=>blocksSlot(b)&&b.date===item.date&&b.time===item.time&&(b.space===item.space||sameTeacher(b.teacher,item.teacher)))))return false;
-    setBookings(old=>[...old,...items]);return true;
+    setBookings(old=>[...old,...items]);setFeedback("Solicitação enviada. Aguarde a análise da direção.");return true;
   }
   function changeBookingStatus(id:string,status:BookingStatus) {
-    setBookings(old=>old.map(b=>{
-      if(b.id!==id)return b;
-      const admin=selectedRole==="admin";const owner=selectedRole==="teacher"&&sameTeacher(b.teacher,username);
-      if(!admin&&!owner)return b;
-      if(admin&&b.status==="Pendente"&&(status==="Confirmada"||status==="Recusada"))return {...b,status};
-      if((b.status==="Pendente"||b.status==="Confirmada")&&status==="Cancelada"&&b.date>=todayKey())return {...b,status};
-      if(b.status==="Confirmada"&&b.date<todayKey()&&(status==="Utilizada"||status==="Não utilizada"))return {...b,status};
-      return b;
-    }));
+    const booking=bookings.find(b=>b.id===id);
+    if(!booking)return;
+    const admin=selectedRole==="admin";
+    const owner=selectedRole==="teacher"&&sameTeacher(booking.teacher,username);
+    if(!admin&&!owner)return;
+    const allowed=(admin&&booking.status==="Pendente"&&(status==="Confirmada"||status==="Recusada"))||
+      ((booking.status==="Pendente"||booking.status==="Confirmada")&&status==="Cancelada"&&booking.date>=todayKey())||
+      (booking.status==="Confirmada"&&booking.date<todayKey()&&(status==="Utilizada"||status==="Não utilizada"));
+    if(!allowed)return;
+    setBookings(old=>old.map(b=>b.id===id?{...b,status}:b));
+    const label=status==="Confirmada"?"Reserva aprovada":status==="Recusada"?"Solicitação recusada":status==="Cancelada"?"Reserva cancelada":"Utilização registrada";
+    setFeedback(label+".");
+    if(admin)setNotices(old=>[{id:crypto.randomUUID(),teacher:booking.teacher,text:label+" · "+booking.space+" · "+displayDate(booking.date)+" · "+booking.time,read:false},...old]);
   }
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
@@ -355,6 +380,8 @@ export default function Home() {
 
   function logout() {
     setIsDemoLoggedIn(false);
+    setShowNotices(false);
+    setFeedback("");
     setSelectedRole(null);
     setUsername("");
     setPassword("");
@@ -387,11 +414,15 @@ export default function Home() {
             <div className={styles.breadcrumb}>Kaavora <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
               <span className={styles.demoPill}><span /> AMBIENTE DE TESTE</span>
+              {selectedRole==="teacher"&&<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>setShowNotices(v=>!v)}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
               <div className={styles.avatar}>{username.trim().charAt(0).toUpperCase()}</div>
             </div>
           </header>
 
           <div className={styles.dashboardContent}>
+            {feedback&&<div role="status" className={styles.infoStrip}><Icon name="check" size={18}/><span>{feedback}</span><button type="button" className={styles.tableAction} onClick={()=>setFeedback("")}>Fechar</button></div>}
+            {storageError&&<div role="alert" className={styles.infoStrip}>Não foi possível acessar o armazenamento local. Os registros podem não ser mantidos ao recarregar.</div>}
+            {showNotices&&selectedRole==="teacher"&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações de reservas</strong><button className={styles.tableAction} type="button" onClick={()=>setNotices(old=>old.map(n=>sameTeacher(n.teacher,username)?{...n,read:true}:n))}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
             <div className={styles.demoNotice}><Icon name="bell" size={17} /><span>Dados fictícios. Não insira dados pessoais reais.</span></div>
             <div className={styles.dashboardHeading}>
               <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>{activeMenu === "Visão geral" ? `Olá, ${username.trim()}` : activeMenu}</h1></div>
@@ -444,7 +475,7 @@ export default function Home() {
             <input id="username" autoComplete="username" placeholder="Digite seu usuário" value={username} onChange={(event) => setUsername(event.target.value)} required />
             <label htmlFor="password">Senha</label>
             <input id="password" type="password" autoComplete="current-password" placeholder="Digite sua senha" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button className={styles.loginSubmit} type="submit" disabled={!selectedRole || !username.trim() || !password.trim()}>Entrar <Icon name="chevron" size={17} /></button>
+            <button className={styles.loginSubmit} type="submit" disabled={!loaded || !selectedRole || !username.trim() || !password.trim()}>Entrar <Icon name="chevron" size={17} /></button>
           </form>
           <div className={styles.loginHint}><Icon name="info" size={16} /><span>Ambiente de teste. Use usuário e senha fictícios.</span></div>
           {selectedRole && <button className={styles.changeProfile} type="button" onClick={() => setSelectedRole(null)}>Trocar perfil</button>}
