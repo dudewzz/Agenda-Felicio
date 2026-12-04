@@ -415,6 +415,8 @@ export default function Home() {
   const [activeMenu, setActiveMenu] = useState("Visão geral");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [token,setToken]=useState(""),[expires,setExpires]=useState(0),[changeRequired,setChangeRequired]=useState(false),[newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState(""),[authError,setAuthError]=useState(""),[busy,setBusy]=useState(false);
+  const authUrl="https://edzngzgqpchvdltwwgaa.supabase.co"; const apiKey="sb_publishable_fRVr2drUir3mHUpB4VbFNw_t2T2wloj";
   const [isDemoLoggedIn, setIsDemoLoggedIn] = useState(false);
   const [bookings,setBookings]=useState<Booking[]>(initialBookings);
   const [accessEvents,setAccessEvents]=useState<AccessEvent[]>([]);
@@ -486,22 +488,54 @@ export default function Home() {
   const currentRole = selectedRole ? roles[selectedRole] : null;
   const activeItem = currentRole?.menu.find((item) => item.label === activeMenu) ?? currentRole?.menu[0];
 
-  function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedRole || !username.trim() || !password.trim()) return;
-    setActiveMenu("Visão geral");
-    setIsDemoLoggedIn(true);
-    const entry={id:crypto.randomUUID(),at:new Date().toISOString(),role:selectedRole};setAccessEvents(old=>[...old,entry].slice(-5000));
+  async function authRequest(path:string,method:string,access:string="",body?:object){
+    const response=await fetch(authUrl+path,{method,headers:{apikey:apiKey,"Content-Type":"application/json",...(access?{Authorization:"Bearer "+access}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
+    if(!response.ok)throw new Error("Falha na autenticação");
+    return response.status===204?null:response.json();
   }
-
-  function logout() {
-    setIsDemoLoggedIn(false);
-    setShowNotices(false);
-    setFeedback("");
-    setSelectedRole(null);
-    setUsername("");
-    setPassword("");
+  async function readProfile(access:string){
+    const user=await authRequest("/auth/v1/user","GET",access);
+    const rows=await authRequest("/rest/v1/staff_profiles?select=id,name,role,active,must_change_password&id=eq."+encodeURIComponent(user.id),"GET",access);
+    if(!Array.isArray(rows)||rows.length!==1||!rows[0].active||!["director","deputy","teacher","librarian"].includes(rows[0].role))throw new Error("Acesso negado");
+    return rows[0] as {id:string;name:string;role:string;active:boolean;must_change_password:boolean};
   }
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();if(busy||!username.trim()||!password)return;
+    setBusy(true);setAuthError("");
+    try{
+      const session=await authRequest("/auth/v1/token?grant_type=password","POST","",{email:username.trim(),password});
+      const profile=await readProfile(session.access_token);
+      setToken(session.access_token);setExpires(Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000);setPassword("");
+      if(profile.must_change_password){setChangeRequired(true);return;}
+      const role:RoleKey=profile.role==="director"||profile.role==="deputy"?"admin":profile.role==="teacher"?"teacher":"librarian";
+      setUsername(profile.name);setSelectedRole(role);setDirectionTitle(profile.role==="deputy"?"Vice-diretor":"Diretor");setActiveMenu("Visão geral");setIsDemoLoggedIn(true);
+      const entry={id:crypto.randomUUID(),at:new Date().toISOString(),role};setAccessEvents(old=>[...old,entry].slice(-5000));
+    }catch{setToken("");setPassword("");setAuthError("Não foi possível entrar. Confira suas credenciais ou procure a administração.");}finally{setBusy(false);}
+  }
+  async function changeInitialPassword(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(busy||!token)return;
+    if(newPassword.length<12||newPassword.length>72||newPassword!==confirmPassword){setAuthError("Use uma senha de 12 a 72 caracteres e confirme corretamente.");return;}
+    setBusy(true);setAuthError("");
+    try{
+      await authRequest("/auth/v1/user","PUT",token,{password:newPassword});
+      const profile=await readProfile(token);
+      if(profile.must_change_password)throw new Error("Troca não confirmada");
+      await logout();setAuthError("Senha alterada. Entre novamente com a nova senha.");
+    }catch{setAuthError("Não foi possível confirmar a troca. Saia e entre novamente ou procure a administração.");}finally{setNewPassword("");setConfirmPassword("");setBusy(false);}
+  }
+  async function logout(){
+    const access=token;setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
+    if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
+  }
+  useEffect(()=>{
+    if(!token)return;
+    let stopped=false;
+    async function verify(){
+      try{if(Date.now()>=expires)throw new Error("Sessão expirada");const profile=await readProfile(token);if(!stopped&&isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw new Error("Perfil alterado");}
+      catch{if(!stopped){setToken("");setIsDemoLoggedIn(false);setChangeRequired(false);setSelectedRole(null);setUsername("");setAuthError("Sessão encerrada. Entre novamente.");}}
+    }
+    const timer=setInterval(verify,30000);return()=>{stopped=true;clearInterval(timer);};
+  },[token,expires,isDemoLoggedIn,selectedRole]);
 
   if (currentRole && activeItem && isDemoLoggedIn) {
     return (
@@ -565,18 +599,7 @@ export default function Home() {
           <h1>Reservas e biblioteca escolar</h1>
           
         </div>
-        <div className={styles.profileChooser}>
-          <span className={styles.profileLabel}>PERFIL DE ACESSO</span>
-          <button type="button" className={`${styles.profileOption} ${selectedRole === "admin" ? styles.profileOptionActive : ""}`} aria-pressed={selectedRole === "admin"} onClick={() => { setSelectedRole("admin"); setActiveMenu("Visão geral"); }}>
-            <span className={styles.profileIcon}><Icon name="settings" size={21} /></span><span><strong>Administrador</strong><small>Direção escolar</small></span><Icon name="chevron" size={17} />
-          </button>
-          <button type="button" className={`${styles.profileOption} ${selectedRole === "librarian" ? styles.profileOptionActive : ""}`} aria-pressed={selectedRole === "librarian"} onClick={() => { setSelectedRole("librarian"); setActiveMenu("Visão geral"); }}>
-            <span className={styles.profileIcon}><Icon name="book" size={21} /></span><span><strong>Bibliotecário</strong><small>Gestão da biblioteca</small></span><Icon name="chevron" size={17} />
-          </button>
-          <button type="button" className={`${styles.profileOption} ${selectedRole === "teacher" ? styles.profileOptionActive : ""}`} aria-pressed={selectedRole === "teacher"} onClick={() => { setSelectedRole("teacher"); setActiveMenu("Visão geral"); }}>
-            <span className={styles.profileIcon}><Icon name="notebook" size={21} /></span><span><strong>Professor</strong><small>Agendamento de espaços</small></span><Icon name="chevron" size={17} />
-          </button>
-        </div>
+        <div className={styles.profileChooser}><span className={styles.profileLabel}>ACESSO INDIVIDUAL</span><p>Seu perfil é definido pela administração escolar.</p></div>
         <div className={styles.loginBrandFooter}>Escola Estadual Felício Pereira de Araújo</div>
       </section>
 
@@ -584,18 +607,19 @@ export default function Home() {
         <div className={styles.loginFormWrap}>
           <span className={styles.loginFormIcon}><Icon name="lock" size={22} /></span>
           <span className={styles.eyebrow}>ACESSO</span>
-          <h2>Entrar</h2>
-          <p className={styles.loginFormDescription}>{selectedRole ? `Acesso: ${roles[selectedRole].name}` : "Selecione seu perfil para continuar."}</p>
-          <form className={styles.loginForm} onSubmit={handleLogin}>
-            {selectedRole==="admin"&&<><label htmlFor="direction-title">Função na direção</label><select id="direction-title" value={directionTitle} onChange={e=>setDirectionTitle(e.target.value)}><option>Diretor</option><option>Vice-diretor</option></select></>}
-            <label htmlFor="username">Usuário</label>
-            <input id="username" autoComplete="username" placeholder="Digite seu usuário" value={username} onChange={(event) => setUsername(event.target.value)} required />
-            <label htmlFor="password">Senha</label>
-            <input id="password" type="password" autoComplete="current-password" placeholder="Digite sua senha" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button className={styles.loginSubmit} type="submit" disabled={!loaded || !selectedRole || !username.trim() || !password.trim()}>Entrar <Icon name="chevron" size={17} /></button>
-          </form>
-          <div className={styles.loginHint}><Icon name="info" size={16} /><span>Ambiente de teste. Use usuário e senha fictícios.</span></div>
-          {selectedRole && <button className={styles.changeProfile} type="button" onClick={() => setSelectedRole(null)}>Trocar perfil</button>}
+          <h2>{changeRequired?"Alterar senha inicial":"Entrar"}</h2>
+          <p className={styles.loginFormDescription}>{changeRequired?"Crie sua senha pessoal para continuar.":"Entre com sua conta individual."}</p>
+          {authError&&<p role="alert" className={styles.infoStrip}>{authError}</p>}
+          {changeRequired?<form className={styles.loginForm} onSubmit={changeInitialPassword}>
+            <label htmlFor="new-password">Nova senha</label><input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/>
+            <label htmlFor="confirm-password">Confirme a senha</label><input id="confirm-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/>
+            <button className={styles.loginSubmit} disabled={busy} type="submit">{busy?"Salvando...":"Alterar senha"}</button><button type="button" onClick={()=>void logout()} disabled={busy}>Sair</button>
+          </form>:<form className={styles.loginForm} onSubmit={handleLogin}>
+            <label htmlFor="username">E-mail</label><input id="username" type="email" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required/>
+            <label htmlFor="password">Senha</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+            <button className={styles.loginSubmit} type="submit" disabled={!loaded||busy||!username.trim()||!password}>{busy?"Entrando...":"Entrar"} <Icon name="chevron" size={17}/></button>
+          </form>}
+          <div className={styles.loginHint}><Icon name="info" size={16}/><span>Autenticação individual. Em caso de perda da senha, procure a administração.</span></div>
         </div>
         <div className={styles.loginCopyright}>Kaavora <span>·</span> Ambiente de teste</div>
       </section>
