@@ -1677,3 +1677,24 @@
 .cancelDialogActions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:6px; }
 .cancelDialogActions button { min-height:44px; padding:0 14px; }
 @media(max-width:460px) { .cancelDialogBody { padding:20px; } .cancelDialogActions { flex-direction:column; } .cancelDialogActions button { width:100%; } }
+
+/* Compact shared tables and history navigation */
+.roleContent,.panel,.tableScroll { min-width:0; }
+.tableScroll { max-width:100%; overflow-x:auto; }
+.dataTable { width:100%; white-space:normal; table-layout:auto; }
+.dataTable th { padding:9px 8px; white-space:normal; vertical-align:middle; }
+.dataTable td { padding:10px 8px; vertical-align:middle; line-height:1.4; overflow-wrap:anywhere; }
+.dataTable td small { white-space:normal; line-height:1.4; }
+.dataTable .editorActions { margin:0; gap:5px; display:flex; flex-wrap:wrap; align-items:center; }
+.dataTable .editorActions button { min-height:30px; padding:5px 8px; font-size:11px; line-height:1.3; white-space:normal; max-width:100%; }
+.dataTable .statusActive,.dataTable .statusPending { white-space:normal; }
+.emptyState { min-height:0; padding:28px 12px; }
+.emptyState h3 { margin:0; }
+.historyTabs { display:flex; flex-wrap:wrap; gap:8px; }
+.historyTabs button { font:inherit; font-size:13px; font-weight:600; border:1px solid #dedee1; background:#fff; color:#454545; border-radius:8px; padding:10px 14px; cursor:pointer; }
+.historyTabs button[aria-pressed="true"] { color:#a81723; border-color:#c81e29; background:#fff1f2; }
+.historyTabs button:focus-visible { outline:2px solid #c81e29; outline-offset:2px; }
+@media (max-width: 700px) {
+ .dataTable th,.dataTable td { padding:8px 6px; }
+ .dataTable { min-width:520px; }
+}
