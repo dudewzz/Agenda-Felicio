@@ -581,26 +581,32 @@ export default function Home() {
     const version=++scheduleLoadVersion.current;
     type Slot={id:number;starts:string;ends:string;enabled:boolean};
     type Space={id:string;name:string;active:boolean;space_type:string;capacity:string};
-    type Row={id:string;space_id:string;teacher_id:string;day:string;slot_id:number;status:keyof typeof reservationStatuses;purpose:string;reason:string|null};
+    type Row={id:string;space_id:string;teacher_id:string;day:string;slot_id:number;status:keyof typeof reservationStatuses;purpose:string;reason:string|null;closed_at:string|null};
     type Calendar=Pick<Row,"id"|"space_id"|"day"|"slot_id"|"status">&{teacher_name:string};
     const from=new Date(todayKey()+"T12:00:00");
     from.setDate(from.getDate()-7);
     const until=new Date(from);
     until.setDate(until.getDate()+62);
-    const [rooms,slots,rows,calendar,config,people]:[Space[],Slot[],Row[],Calendar[],{opens:string;closes:string;saturday:boolean;loan_days:number;school_year:number}[],{id:string;name:string;role:string;active:boolean}[]]=await Promise.all([
+    const [rooms,slots,rows,calendar,config,people,closingActors]:[Space[],Slot[],Row[],Calendar[],{opens:string;closes:string;saturday:boolean;loan_days:number;school_year:number}[],{id:string;name:string;role:string;active:boolean}[],{reservation_id:string;actor_name:string;actor_role:string}[]]=await Promise.all([
       authRequest("/rest/v1/spaces?select=id,name,active,space_type,capacity&order=name","GET",access),
       authRequest("/rest/v1/school_slots?select=id,starts,ends,enabled&order=id","GET",access),
-      authRequest("/rest/v1/reservations?select=id,space_id,teacher_id,day,slot_id,status,purpose,reason","GET",access),
+      authRequest("/rest/v1/reservations?select=id,space_id,teacher_id,day,slot_id,status,purpose,reason,closed_at","GET",access),
       rpc(access,"reservation_calendar",{p_start:from.toISOString().slice(0,10),p_end:until.toISOString().slice(0,10)}),
       authRequest("/rest/v1/school_settings?select=opens,closes,saturday,loan_days,school_year","GET",access),
       authRequest("/rest/v1/staff_profiles?select=id,name,role,active","GET",access),
+      rpc(access,"reservation_closing_actors",{}),
     ]);
     if(activeSession.current!==access||version!==scheduleLoadVersion.current)return;
     const times=new Map(slots.map(slot=>[slot.id,slot.starts.slice(0,5)+"–"+slot.ends.slice(0,5)]));
     const occupied=new Map(calendar.map(r=>[r.id,r]));
     const own=new Set(rows.map(r=>r.id));
+    const actors=new Map(closingActors.map(({reservation_id,actor_name,actor_role})=>{
+      const role:RoleKey=actor_role==="teacher"?"teacher":actor_role==="librarian"?"librarian":"admin";
+      const title=actor_role==="deputy"?"Vice-direção":undefined;
+      return [reservation_id,{name:actor_name,role,title}] as const;
+    }));
     const format=(r:Calendar,purpose:string):Booking=>({id:r.id,date:r.day,time:times.get(r.slot_id)||"",space:rooms.find(x=>x.id===r.space_id)?.name||"Espaço",teacher:r.teacher_name,purpose,status:reservationStatuses[r.status]});
-    setBookings([...rows.map(r=>({...format({...r,teacher_name:occupied.get(r.id)?.teacher_name||people.find(p=>p.id===r.teacher_id)?.name||(r.teacher_id===profile.id?profile.name:"Professor")},r.purpose),cancellationReason:r.reason??undefined,rejectionReason:r.reason??undefined})),...calendar.filter(r=>!own.has(r.id)).map(r=>({...format(r,""),calendarOnly:true}))]);
+    setBookings([...rows.map(r=>({...format({...r,teacher_name:occupied.get(r.id)?.teacher_name||people.find(p=>p.id===r.teacher_id)?.name||(r.teacher_id===profile.id?profile.name:"Professor")},r.purpose),cancellationReason:r.reason??undefined,rejectionReason:r.reason??undefined,cancelledBy:actors.get(r.id),closedAt:r.closed_at??undefined})),...calendar.filter(r=>!own.has(r.id)).map(r=>({...format(r,""),calendarOnly:true}))]);
     setSpaces(rooms.filter(r=>r.active).map(r=>({id:r.id,name:r.name,type:r.space_type,capacity:r.capacity})));
     setUsers(people.filter(p=>p.active).map(p=>({id:p.id,name:p.name,role:p.role==="teacher"?"Professor":p.role==="librarian"?"Bibliotecário":"Direção",status:"Ativo",access:"Conta individual"})));
     const school=config[0];
