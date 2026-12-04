@@ -572,7 +572,9 @@ export default function Home() {
   async function rpc(access:string,name:string,args:object){
     return authRequest("/rest/v1/rpc/"+name,"POST",access,args);
   }
+  const scheduleLoadVersion=useRef(0);
   async function loadSchedule(access:string, profile:{id:string;name:string}){
+    const version=++scheduleLoadVersion.current;
     type Slot={id:number;starts:string;ends:string;enabled:boolean};
     type Space={id:string;name:string;active:boolean;space_type:string;capacity:string};
     type Row={id:string;space_id:string;teacher_id:string;day:string;slot_id:number;status:keyof typeof reservationStatuses;purpose:string;reason:string|null};
@@ -589,7 +591,7 @@ export default function Home() {
       authRequest("/rest/v1/school_settings?select=opens,closes,saturday,loan_days,school_year","GET",access),
       authRequest("/rest/v1/staff_profiles?select=id,name,role,active","GET",access),
     ]);
-    if(activeSession.current!==access)return;
+    if(activeSession.current!==access||version!==scheduleLoadVersion.current)return;
     const times=new Map(slots.map(slot=>[slot.id,slot.starts.slice(0,5)+"–"+slot.ends.slice(0,5)]));
     const occupied=new Map(calendar.map(r=>[r.id,r]));
     const own=new Set(rows.map(r=>r.id));
@@ -607,7 +609,9 @@ export default function Home() {
   const classIds=useRef(new Map<string,string>());
   const studentIds=useRef(new Map<string,string>());
   const libraryBusy=useRef(false);
+  const libraryLoadVersion=useRef(0);
   async function loadLibrary(access:string){
+    const version=++libraryLoadVersion.current;
     type ClassRow={id:string;grade:number;label:string};
     type StudentRow={id:string;class_id:string;name:string};
     type LoanRow={id:string;student_id:string;book:string;borrowed_at:string;due_date:string;created_by:string;returned_at:string|null;returned_by:string|null;cancelled_at:string|null;cancelled_by:string|null;reason:string|null};
@@ -619,7 +623,7 @@ export default function Home() {
       authRequest("/rest/v1/loan_warnings?select=loan_id,actor_id,created_at","GET",access),
       authRequest("/rest/v1/staff_profiles?select=id,name","GET",access),
     ]);
-    if(activeSession.current!==access)return;
+    if(activeSession.current!==access||version!==libraryLoadVersion.current)return;
     const roomById=new Map(rooms.map(r=>[r.id,r]));
     const classLabel=(r:ClassRow)=>r.label.startsWith(gradeOrder[r.grade-6].split(" ")[0])?r.label:gradeOrder[r.grade-6].split(" ")[0]+" "+r.label;
     const groups:ClassMap={}, names:ClassMap={};
@@ -683,9 +687,11 @@ export default function Home() {
     }catch{return false;}
     finally{savingSettings.current=false;}
   }
+  const noticeLoadVersion=useRef(0);
   async function loadNotices(access:string,id:string){
+    const version=++noticeLoadVersion.current;
     const rows:{id:string;message:string;read_at:string|null}[]=await authRequest("/rest/v1/notifications?select=id,message,read_at&recipient_id=eq."+encodeURIComponent(id)+"&order=created_at.desc&limit=100","GET",access);
-    if(activeSession.current===access)setNotices(rows.map(row=>({id:row.id,teacher:"",text:row.message,read:row.read_at!==null})));
+    if(activeSession.current===access&&version===noticeLoadVersion.current)setNotices(rows.map(row=>({id:row.id,teacher:"",text:row.message,read:row.read_at!==null})));
   }
   async function markNoticesRead(){
     if(!token||!unread)return;
@@ -694,12 +700,14 @@ export default function Home() {
       await loadNotices(token,profileId);
     }catch{if(activeSession.current===token)setFeedback("Não foi possível atualizar as notificações.");}
   }
+  const historyLoadVersion=useRef(0);
   async function loadAdminHistory(access:string){
+    const version=++historyLoadVersion.current;
     const [counts,closures]:[AccessEvent[],{school_year:number;created_at:string;promoted:number;retained:number;graduated:number;actor:{name:string}|null}[]]=await Promise.all([
       rpc(access,"school_access_counts",{}),
       authRequest("/rest/v1/year_closures?select=school_year,created_at,promoted,retained,graduated,actor:staff_profiles(name)&order=school_year.desc","GET",access),
     ]);
-    if(activeSession.current!==access)return;
+    if(activeSession.current!==access||version!==historyLoadVersion.current)return;
     setAccessEvents(counts);
     setYearHistory(closures.map(row=>({year:row.school_year,at:row.created_at,by:row.actor?.name||"Direção",promoted:row.promoted,retained:row.retained,graduated:row.graduated})));
   }
@@ -793,12 +801,32 @@ export default function Home() {
   }
   useEffect(()=>{
     if(!token)return;
-    let stopped=false;
+    let stopped=false, running=false;
     async function verify(){
-      try{if(Date.now()>=expires)throw new Error("Sessão expirada");const profile=await readProfile(token);if(!stopped&&isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw new Error("Perfil alterado");}
-      catch{if(!stopped){setToken("");setIsDemoLoggedIn(false);setChangeRequired(false);setSelectedRole(null);setUsername("");setAuthError("Sessão encerrada. Entre novamente.");}}
+      if(stopped||running||activeSession.current!==token)return;
+      running=true;
+      try{
+        if(Date.now()>=expires)throw new Error("Sessão expirada");
+        const profile=await readProfile(token);
+        if(stopped||activeSession.current!==token)return;
+        if(isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw new Error("Perfil alterado");
+        if(isDemoLoggedIn&&document.visibilityState==="visible"&&!reservationWrite.current&&!libraryBusy.current&&!structureBusy.current&&!savingSettings.current&&!closingYear.current){
+          const tasks:Promise<unknown>[]=[loadSchedule(token,profile).catch(()=>{if(activeSession.current===token)setScheduleError("Não foi possível sincronizar a agenda. Tentaremos novamente.");})];
+          if(selectedRole!=="teacher")tasks.push(loadLibrary(token));
+          if(selectedRole==="teacher")tasks.push(loadNotices(token,profile.id));
+          if(selectedRole==="admin")tasks.push(loadAdminHistory(token));
+          const results=await Promise.allSettled(tasks);
+          if(!stopped&&activeSession.current===token&&results.some(r=>r.status==="rejected"))setFeedback("Alguns dados não foram sincronizados. Tentaremos novamente.");
+        }
+      }
+      catch{if(!stopped&&activeSession.current===token){activeSession.current="";setToken("");setIsDemoLoggedIn(false);setChangeRequired(false);setSelectedRole(null);setUsername("");setAuthError("Sessão encerrada. Entre novamente.");}}
+      finally{running=false;}
     }
-    const timer=setInterval(verify,30000);return()=>{stopped=true;clearInterval(timer);};
+    const onVisible=()=>{if(document.visibilityState==="visible")void verify();};
+    const timer=setInterval(verify,30000);
+    window.addEventListener("focus",onVisible);
+    document.addEventListener("visibilitychange",onVisible);
+    return()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",onVisible);document.removeEventListener("visibilitychange",onVisible);};
   },[token,expires,isDemoLoggedIn,selectedRole]);
 
   if (currentRole && activeItem && isDemoLoggedIn) {
