@@ -1,0 +1,10 @@
+begin;
+create function public.create_reservation(p_space uuid,p_teacher uuid,p_day date,p_slots smallint[],p_purpose text) returns uuid[] language sql security invoker set search_path='' as $$ select kaavora_private.create_reservation(p_space,p_teacher,p_day,p_slots,p_purpose) $$;
+create function public.change_reservation(p_id uuid,p_status text,p_reason text default null) returns void language sql security invoker set search_path='' as $$ select kaavora_private.change_reservation(p_id,p_status,p_reason) $$;
+create function public.create_student(p_name text,p_class uuid) returns uuid language sql security invoker set search_path='' as $$ select kaavora_private.create_student(p_name,p_class) $$;
+create function public.create_loan(p_student uuid,p_book text,p_due date) returns uuid language sql security invoker set search_path='' as $$ select kaavora_private.create_loan(p_student,p_book,p_due) $$;
+create function public.change_loan(p_ids uuid[],p_action text,p_reason text default null) returns void language sql security invoker set search_path='' as $$ select kaavora_private.change_loan(p_ids,p_action,p_reason) $$;
+revoke all on function public.create_reservation(uuid,uuid,date,smallint[],text),public.change_reservation(uuid,text,text),public.create_student(text,uuid),public.create_loan(uuid,text,date),public.change_loan(uuid[],text,text) from public,anon,authenticated;
+grant execute on function public.create_reservation(uuid,uuid,date,smallint[],text),public.change_reservation(uuid,text,text),public.create_student(text,uuid),public.create_loan(uuid,text,date),public.change_loan(uuid[],text,text) to authenticated;
+grant execute on function kaavora_private.create_reservation(uuid,uuid,date,smallint[],text),kaavora_private.change_reservation(uuid,text,text),kaavora_private.create_student(text,uuid),kaavora_private.create_loan(uuid,text,date),kaavora_private.change_loan(uuid[],text,text) to authenticated;
+commit;
