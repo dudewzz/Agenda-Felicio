@@ -8,6 +8,8 @@ export async function mockAuth(page, options={}) {
   let signedOut=false;
   const requests=[];
   const reservations=[];
+  const staff=(options.staff||[]).map(account=>({...account}));
+  const staffActions=[];
   const loans=[
     {id:'overdue',student_id:'ana',book:'Dom Casmurro',borrowed_at:'2026-11-29T12:00:00Z',due_date:'2026-12-02',created_by:profile.id},
     {id:'graduate',student_id:'mariana',book:'O Pequeno Príncipe',borrowed_at:'2026-12-02T12:00:00Z',due_date:'2026-12-10',created_by:profile.id},
@@ -26,7 +28,23 @@ export async function mockAuth(page, options={}) {
     }
     if(path==='/auth/v1/user'&&req.method()==='PUT'){profile={...profile,must_change_password:false};return json({id:profile.id});}
     if(path==='/auth/v1/user')return json({id:profile.id});
-    if(path==='/rest/v1/staff_profiles')return json([profile]);
+    if(path==='/rest/v1/staff_profiles')return json(url.searchParams.has('id')?[profile]:[profile,...staff]);
+    if(path==='/functions/v1/staff-manage'){
+      const body=req.postDataJSON();
+      staffActions.push(body);
+      const target=staff.find(account=>account.id===body.id);
+      if(profile.role!=='director'||!target?.active)return json({error:'Acesso negado.'},403);
+      if(options.rejectStaffAction)return json({error:'Não foi possível alterar a conta.'},409);
+      if(body.action==='reset_password'){
+        target.must_change_password=true;
+        return json({name:target.name,key:'AF!FicticiaSomenteNoTeste-a9'});
+      }
+      if(body.action==='deactivate'){
+        target.active=false;
+        return json({name:target.name});
+      }
+      return json({error:'Ação inválida.'},400);
+    }
     if(path==='/rest/v1/spaces')return json([{id:'room',name:'Sala de informática',active:true}]);
     if(path==='/rest/v1/school_slots')return json([{id:1,starts:'07:00',ends:'07:50',enabled:true}]);
     if(path==='/rest/v1/school_settings')return json([{opens:'07:00',closes:'17:30',saturday:false,loan_days:7}]);
@@ -60,7 +78,7 @@ export async function mockAuth(page, options={}) {
     if(path==='/auth/v1/logout'){signedOut=true;return json({});}
     return json({error:'blocked by CI'},403);
   });
-  return {requests, signedOut:()=>signedOut};
+  return {requests, staffActions, signedOut:()=>signedOut};
 }
 export async function login(page,password='Fixture-123456!'){
  await page.getByLabel('Nome cadastrado').fill('Professor Teste CI');
