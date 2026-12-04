@@ -108,7 +108,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 const demoBookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
 type BookingStatus = "Pendente" | "Confirmada" | "Recusada" | "Cancelada" | "Utilizada" | "Não utilizada";
-type AccessEvent={id:string;at:string;role:RoleKey};
+type AccessEvent={day:string;total:number};
 type BookingActor = {role:RoleKey;name:string;title?:string};
 type Booking = {calendarOnly?:boolean;createdBy?:BookingActor; actions?:{actor:BookingActor;status:BookingStatus;at:string;reason?:string}[];id:string; date:string; time:string; space:string; teacher:string; purpose:string; status:BookingStatus; rejectionReason?:string; cancellationReason?:string; cancelledBy?:BookingActor; closedAt?:string};
 const initialBookings:Booking[]=demoBookings.map((item,index)=>({...item,id:"demo-"+index,status:"Confirmada"}));
@@ -141,7 +141,7 @@ const defaultSettings:SchoolSettings={slots:[...schoolSlots],opens:"07:00",close
 function permitted(settings:SchoolSettings,date:string,slot:string){const day=new Date(date+"T12:00:00").getDay();return day>=1&&day<=(settings.saturday?6:5)&&settings.slots.includes(slot)&&slot.slice(0,5)>=settings.opens&&slot.slice(-5)<=settings.closes;}
 function readSettings(value:unknown):SchoolSettings{if(!value||typeof value!=="object")return defaultSettings;const x=value as Partial<SchoolSettings>;return {slots:Array.isArray(x.slots)?schoolSlots.filter(t=>x.slots!.includes(t)):defaultSettings.slots,opens:typeof x.opens==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.opens)?x.opens:defaultSettings.opens,closes:typeof x.closes==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.closes)?x.closes:defaultSettings.closes,saturday:x.saturday===true,loanDays:Number.isInteger(x.loanDays)&&x.loanDays!>=1&&x.loanDays!<=365?x.loanDays!:7};}
 type YearClosure={year:number;at:string;by:string;promoted:number;retained:number;graduated:number};
-type ReservationProps=ManagementProps & {saveSchoolSettings:(value:SchoolSettings)=>Promise<boolean>;structureWrite:(action:string,args:object)=>Promise<boolean>;libraryWrite:(operation:string,args:object)=>Promise<boolean>;classIds:Map<string,string>;studentIds:Map<string,string>;authToken?:string;directorAccess?:boolean;schoolYear:number;yearHistory:YearClosure[];onYearClose:(year:number,destinations:Record<string,string>)=>string|null;settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>Promise<boolean>; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
+type ReservationProps=ManagementProps & {saveSchoolSettings:(value:SchoolSettings)=>Promise<boolean>;structureWrite:(action:string,args:object)=>Promise<boolean>;libraryWrite:(operation:string,args:object)=>Promise<boolean>;classIds:Map<string,string>;studentIds:Map<string,string>;authToken?:string;directorAccess?:boolean;schoolYear:number;yearHistory:YearClosure[];onYearClose:(year:number,destinations:Record<string,string>)=>Promise<string|null>;settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>Promise<boolean>; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
 function BookingTable({items,onStatus,admin=false,history=false,delegate=false,canApprove=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus,reason?:string)=>void;admin?:boolean;history?:boolean;delegate?:boolean;canApprove?:boolean}) {
  const [pendingCancel,setPendingCancel]=useState<Booking|null>(null);
  const [rejecting,setRejecting]=useState(false);
@@ -225,14 +225,13 @@ function AdminOverview({setActiveMenu,bookings,users,spaces,loans,libraryCancell
  const monthBookings=bookings.filter(b=>b.date.startsWith(today.slice(0,7))).length;
  const pending=bookings.filter(b=>b.status==="Pendente").length;
  const overdue=activeLoans.filter(loanOverdue).length;
- const dayKey=(at:string)=>new Date(at).toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
- const days=Array.from({length:7},(_,i)=>{const d=new Date(today+"T12:00:00");d.setDate(d.getDate()-6+i);const key=calendarDate(d.getFullYear(),d.getMonth(),d.getDate());return {key,label:displayDate(key).slice(0,5),count:accessEvents.filter(e=>dayKey(e.at)===key).length};});
+ const days=Array.from({length:7},(_,i)=>{const d=new Date(today+"T12:00:00");d.setDate(d.getDate()-6+i);const key=calendarDate(d.getFullYear(),d.getMonth(),d.getDate());return {key,label:displayDate(key).slice(0,5),count:accessEvents.find(e=>e.day===key)?.total??0};});
  const max=Math.max(1,...days.map(d=>d.count));
  const movements=[...bookings.flatMap(b=>(b.actions||[]).map((a,i)=>({id:b.id+"-"+i,title:"Reserva · "+a.status,detail:b.space+" · "+a.actor.name+" ("+(a.actor.title||roles[a.actor.role].name)+")",at:a.at}))),...loans.flatMap(l=>[...(l.returnedAt?[{id:loanKey(l)+"-returned",title:"Devolução registrada",detail:l.book+" · "+(l.returnedBy||"Responsável não registrado"),at:l.returnedAt}]:[]),...(l.warnings||[]).map((w,i)=>({id:loanKey(l)+"-warning-"+i,title:"Aviso de cobrança",detail:l.book+" · "+w.by,at:w.at}))]),...libraryCancellations.map(c=>({id:c.id,title:"Empréstimo cancelado",detail:c.book+" · "+c.by,at:c.at}))].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,6);
  const distribution=["Professor","Bibliotecário","Diretor","Vice-diretor"].map(role=>({role,count:users.filter(u=>u.role===role).length})).filter(x=>x.count>0);
  return <div className={styles.roleContent}><div className={styles.adminStats}>
  <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>{users.length}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>{monthBookings}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>{spaces.length}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>{activeLoans.length}</strong></article></div>
- <div className={styles.adminAnalytics}><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ACESSOS</span><h2>Acessos por dia</h2></div><span className={styles.chartBadge}>Dados locais</span></div><div className={styles.chartSummary}><strong>{days.reduce((sum,d)=>sum+d.count,0)}</strong><span>entradas nos últimos 7 dias</span></div><div className={styles.barChart} role="img" aria-label={days.map(d=>d.label+": "+d.count+" entradas").join("; ")}>{days.map(d=><div className={styles.barColumn} key={d.key} title={d.count+" entradas"}><div className={styles.barTrack}><i style={{height:(d.count/max*100)+"%"}}/></div><span>{d.label} · {d.count}</span></div>)}</div><p className={styles.chartFootnote}>Entradas no ambiente de teste, registradas neste navegador.</p></section><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div><ul className={styles.activityList}>{movements.map(m=><li key={m.id}><span className={styles.activityDot}/><div><strong>{m.title}</strong><small>{m.detail}</small></div><time>{new Date(m.at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</time></li>)}</ul>{!movements.length&&<div className={styles.emptyState}><h3>Nenhuma movimentação registrada</h3></div>}</section></div>
+ <div className={styles.adminAnalytics}><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ACESSOS</span><h2>Acessos por dia</h2></div><span className={styles.chartBadge}>Dados da escola</span></div><div className={styles.chartSummary}><strong>{days.reduce((sum,d)=>sum+d.count,0)}</strong><span>entradas nos últimos 7 dias</span></div><div className={styles.barChart} role="img" aria-label={days.map(d=>d.label+": "+d.count+" entradas").join("; ")}>{days.map(d=><div className={styles.barColumn} key={d.key} title={d.count+" entradas"}><div className={styles.barTrack}><i style={{height:(d.count/max*100)+"%"}}/></div><span>{d.label} · {d.count}</span></div>)}</div><p className={styles.chartFootnote}>Entradas registradas no sistema.</p></section><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div><ul className={styles.activityList}>{movements.map(m=><li key={m.id}><span className={styles.activityDot}/><div><strong>{m.title}</strong><small>{m.detail}</small></div><time>{new Date(m.at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</time></li>)}</ul>{!movements.length&&<div className={styles.emptyState}><h3>Nenhuma movimentação registrada</h3></div>}</section></div>
  <div className={styles.adminBottomGrid}><section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}>{distribution.map(d=><div key={d.role}><span>{d.role}</span><strong>{d.count}</strong><i><b style={{width:(d.count/Math.max(1,users.length)*100)+"%"}}/></i></div>)}</div></section><section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Acompanhar pendências</h2><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Reservas")}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>{pending} solicitações pendentes</small></span><Icon name="chevron" size={15}/></button><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Biblioteca")}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>{overdue} empréstimos em atraso</small></span><Icon name="chevron" size={15}/></button></section></div></div>;
 }
 
@@ -265,7 +264,7 @@ function AdminUsers({authToken,directorAccess}:ReservationProps) {
  {showForm&&<form className={styles.inlineEditor} onSubmit={createUser}><h3>Criar conta individual</h3><label>Nome completo<input value={name} onChange={e=>setName(e.target.value)} required maxLength={160} placeholder="Nome completo"/></label><label>Perfil<select value={role} onChange={e=>setRole(e.target.value)}><option value="teacher">Professor</option><option value="librarian">Bibliotecário</option>{directorAccess&&<><option value="director">Diretor</option><option value="deputy">Vice-diretor</option></>}</select></label><p>Uma chave inicial será gerada. Entregue-a de forma privada ao funcionário.</p><div className={styles.editorActions}><button type="button" className={styles.secondaryAction} disabled={busy} onClick={()=>setShowForm(false)}>Cancelar</button><button disabled={busy} className={styles.primaryAction}>{busy?"Criando...":"Criar usuário e chave"}</button></div></form>}
  {created&&<div className={styles.generatedKey}><div><strong>Chave inicial para {created.name}</strong><small>Copie e entregue em particular. A senha deverá ser alterada no primeiro acesso.</small></div><code style={{overflowWrap:"anywhere"}}>{created.key}</code><button type="button" className={styles.secondaryAction} onClick={()=>navigator.clipboard?.writeText(created.key)}>Copiar</button><button type="button" className={styles.secondaryAction} onClick={()=>setCreated(null)}>Ocultar chave</button></div>}
  {error&&<div role="alert" className={styles.infoStrip}>{error}</div>}
- <div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input placeholder="Buscar por nome ou perfil" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className={styles.filterChip}>{visible.length} usuários</span></div><div className={styles.panel}><div className={styles.tableHeading}><strong>Contas da plataforma</strong><span className={styles.chartBadge}>Autenticação real</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>ACESSO</th></tr></thead><tbody>{visible.map(user=><tr key={user.id}><td><strong>{user.name}</strong></td><td>{labels[user.role]}</td><td><span className={user.active&&!user.must_change_password?styles.statusActive:styles.statusPending}>{!user.active?"Desativado":user.must_change_password?"Aguardando primeiro acesso":"Ativo"}</span></td><td>Conta individual</td></tr>)}</tbody></table></div></div><div className={styles.infoStrip}><Icon name="lock" size={18}/><span>Contas reais. Redefinição e desativação pelo painel ainda em implementação. Os demais módulos permanecem em demonstração.</span></div></div>;
+ <div className={styles.filterRow}><div className={styles.searchBox}><Icon name="users" size={17}/><input placeholder="Buscar por nome ou perfil" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className={styles.filterChip}>{visible.length} usuários</span></div><div className={styles.panel}><div className={styles.tableHeading}><strong>Contas da plataforma</strong><span className={styles.chartBadge}>Autenticação real</span></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>SITUAÇÃO</th><th>ACESSO</th></tr></thead><tbody>{visible.map(user=><tr key={user.id}><td><strong>{user.name}</strong></td><td>{labels[user.role]}</td><td><span className={user.active&&!user.must_change_password?styles.statusActive:styles.statusPending}>{!user.active?"Desativado":user.must_change_password?"Aguardando primeiro acesso":"Ativo"}</span></td><td>Conta individual</td></tr>)}</tbody></table></div></div><div className={styles.infoStrip}><Icon name="lock" size={18}/><span>Redefinição de senha e desativação ainda indisponíveis neste painel.</span></div></div>;
 }
 
 function AdminClasses({classes,students,loans,structureWrite,libraryWrite,classIds,studentIds}:ReservationProps) {
@@ -365,8 +364,8 @@ function AdminSettings({settings,saveSchoolSettings,bookings}:ReservationProps) 
  {active==="Regras de agendamento"&&<>{schoolSlots.map(t=><label key={t} className={styles.checkSetting}><input type="checkbox" checked={draft.slots.includes(t)} onChange={e=>setDraft(d=>({...d,slots:e.target.checked?[...d.slots,t]:d.slots.filter(x=>x!==t)}))}/> Permitir {t}</label>)}</>}
  {active==="Funcionamento dos espaços"&&<><label>Abre às<input type="time" required value={draft.opens} onChange={e=>setDraft(d=>({...d,opens:e.target.value}))}/></label><label>Encerra às<input type="time" required value={draft.closes} onChange={e=>setDraft(d=>({...d,closes:e.target.value}))}/></label><label>Dias<select value={draft.saturday?"sábado":"sexta"} onChange={e=>setDraft(d=>({...d,saturday:e.target.value==="sábado"}))}><option value="sexta">Segunda a sexta</option><option value="sábado">Segunda a sábado</option></select></label></>}
  {active==="Parâmetros da biblioteca"&&<><label>Prazo padrão em dias<input type="number" min={1} max={365} required value={draft.loanDays} onChange={e=>setDraft(d=>({...d,loanDays:Number(e.target.value)}))}/></label><p>O bibliotecário pode alterar o prazo em cada empréstimo. Avisos de atraso permanecem ativos.</p></>}
- {active==="Segurança e auditoria"&&<p>Autenticação e autorização no servidor ainda não implementadas. As contas e os registros são fictícios. Não utilize dados reais.</p>}
- {active==="Manutenção e dados"&&<p>Armazenamento local. Banco de dados e backups automáticos ainda não configurados.</p>}
+ {active==="Segurança e auditoria"&&<p>O acesso exige uma conta individual. As permissões são verificadas no servidor conforme o perfil.</p>}
+ {active==="Manutenção e dados"&&<p>Os registros da escola são armazenados no Supabase.</p>}
  {active==="Dados da escola"&&<p>Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</p>}
  {editable&&<div className={styles.editorActions}><button className={styles.primaryAction} type="submit">Salvar configurações</button>{message&&<span role="status">{message}</span>}</div>}</form></section>}
  </div>;
@@ -467,7 +466,7 @@ function YearReview({classes,students,loans,libraryCancellations,schoolYear,year
  const destinations=Object.fromEntries(directory.map(d=>[studentKey(d.className,d.name),choices[studentKey(d.className,d.name)]??nextClass(d.grade,d.className)]));
  const count=(kind:string)=>directory.filter(d=>kind==="graduated"?destinations[studentKey(d.className,d.name)]==="__graduate":kind==="retained"?destinations[studentKey(d.className,d.name)]===d.className:destinations[studentKey(d.className,d.name)]!=="__graduate"&&destinations[studentKey(d.className,d.name)]!==d.className).length;
  const pending=directory.filter(d=>destinations[studentKey(d.className,d.name)]==="__graduate"&&loans.some(l=>l.name===d.name&&l.className===d.className&&loanActive(l,libraryCancellations)));
- return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO ESCOLAR" title={"Ano letivo "+schoolYear} description="Revise a promoção de cada aluno antes de iniciar o próximo ano."/><div className={styles.reservationSummary}><div><small>AVANÇAM</small><strong>{count("promoted")}</strong></div><div><small>PERMANECEM</small><strong>{count("retained")}</strong></div><div><small>FORMANDOS</small><strong>{count("graduated")}</strong></div></div><section className={styles.panel}><div className={styles.tableHeading}><strong>Revisão individual</strong></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ALUNO</th><th>TURMA ATUAL</th><th>DESTINO</th><th>PENDÊNCIA</th></tr></thead><tbody>{directory.map(d=>{const key=studentKey(d.className,d.name),next=nextClass(d.grade,d.className),nextGrade=gradeOrder[gradeOrder.indexOf(d.grade)+1];return <tr key={key}><td>{d.name}</td><td>{d.className}</td><td><select className={styles.inlineSelect} aria-label={"Destino de "+d.name} value={destinations[key]} onChange={e=>{setChoices(old=>({...old,[key]:e.target.value}));setReviewed(false);setConfirmation("");}}><option value={d.className}>Permanece · {d.className}</option>{next==="__graduate"?<option value={next}>Formado · excluir cadastro</option>:[...new Set([next,...(classes[nextGrade]||[])])].map(c=><option key={c} value={c}>Avança · {c}</option>)}</select></td><td>{pending.some(p=>studentKey(p.className,p.name)===key)?"Livro pendente":"—"}</td></tr>})}</tbody></table></div></section><section className={styles.panel}><h2>Confirmar encerramento</h2><p>Os formandos terão cadastro e registros vinculados excluídos. Os demais manterão seu histórico. Turmas de destino ausentes serão criadas.</p><form className={styles.inlineEditor} onSubmit={e=>{e.preventDefault();if(!reviewed||confirmation!==String(schoolYear)||pending.length)return;const error=onYearClose(schoolYear,destinations);setMessage(error||"Ano letivo encerrado com sucesso.");if(!error){setReviewed(false);setConfirmation("");setChoices({});}}}><label className={styles.checkSetting}><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> Revisei todos os alunos, inclusive reprovados.</label><label>Digite o ano {schoolYear} para confirmar<input value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>{pending.length>0&&<p role="alert">Resolva os empréstimos pendentes dos formandos antes de encerrar.</p>}<button className={styles.primaryAction} disabled={!reviewed||confirmation!==String(schoolYear)||pending.length>0||!directory.length}>Encerrar ano letivo</button>{message&&<p role="status">{message}</p>}</form></section><section className={styles.panel}><h2>Encerramentos anteriores</h2>{yearHistory.length?yearHistory.map(h=><p key={h.year}>{h.year} · {h.promoted} promovidos · {h.retained} permaneceram · {h.graduated} formandos · {h.by} · {new Date(h.at).toLocaleString("pt-BR")}</p>):<p>Nenhum encerramento registrado.</p>}</section></div>;
+ return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO ESCOLAR" title={"Ano letivo "+schoolYear} description="Revise a promoção de cada aluno antes de iniciar o próximo ano."/><div className={styles.reservationSummary}><div><small>AVANÇAM</small><strong>{count("promoted")}</strong></div><div><small>PERMANECEM</small><strong>{count("retained")}</strong></div><div><small>FORMANDOS</small><strong>{count("graduated")}</strong></div></div><section className={styles.panel}><div className={styles.tableHeading}><strong>Revisão individual</strong></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ALUNO</th><th>TURMA ATUAL</th><th>DESTINO</th><th>PENDÊNCIA</th></tr></thead><tbody>{directory.map(d=>{const key=studentKey(d.className,d.name),next=nextClass(d.grade,d.className),nextGrade=gradeOrder[gradeOrder.indexOf(d.grade)+1];return <tr key={key}><td>{d.name}</td><td>{d.className}</td><td><select className={styles.inlineSelect} aria-label={"Destino de "+d.name} value={destinations[key]} onChange={e=>{setChoices(old=>({...old,[key]:e.target.value}));setReviewed(false);setConfirmation("");}}><option value={d.className}>Permanece · {d.className}</option>{next==="__graduate"?<option value={next}>Formado · excluir cadastro</option>:[...new Set([next,...(classes[nextGrade]||[])])].map(c=><option key={c} value={c}>Avança · {c}</option>)}</select></td><td>{pending.some(p=>studentKey(p.className,p.name)===key)?"Livro pendente":"—"}</td></tr>})}</tbody></table></div></section><section className={styles.panel}><h2>Confirmar encerramento</h2><p>Os formandos terão cadastro e registros vinculados excluídos. Os demais manterão seu histórico. Turmas de destino ausentes serão criadas.</p><form className={styles.inlineEditor} onSubmit={async e=>{e.preventDefault();if(!reviewed||confirmation!==String(schoolYear)||pending.length)return;const error=await onYearClose(schoolYear,destinations);setMessage(error||"Ano letivo encerrado com sucesso.");if(!error){setReviewed(false);setConfirmation("");setChoices({});}}}><label className={styles.checkSetting}><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> Revisei todos os alunos, inclusive reprovados.</label><label>Digite o ano {schoolYear} para confirmar<input value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>{pending.length>0&&<p role="alert">Resolva os empréstimos pendentes dos formandos antes de encerrar.</p>}<button className={styles.primaryAction} disabled={!reviewed||confirmation!==String(schoolYear)||pending.length>0||!directory.length}>Encerrar ano letivo</button>{message&&<p role="status">{message}</p>}</form></section><section className={styles.panel}><h2>Encerramentos anteriores</h2>{yearHistory.length?yearHistory.map(h=><p key={h.year}>{h.year} · {h.promoted} promovidos · {h.retained} permaneceram · {h.graduated} formandos · {h.by} · {new Date(h.at).toLocaleString("pt-BR")}</p>):<p>Nenhum encerramento registrado.</p>}</section></div>;
 }
 
 function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: ReservationProps & { role: RoleKey; menu: string; setActiveMenu:(menu:string)=>void }) {
@@ -516,47 +515,30 @@ export default function Home() {
   const [notices,setNotices]=useState<Notice[]>([]);
   const [libraryCancellations,setLibraryCancellations]=useState<LibraryCancellation[]>([]);
   function cancelLibraryLoan(item:LibraryCancellation){if(selectedRole!=="librarian")return;setLibraryCancellations(old=>old.some(c=>item.loanId?c.loanId===item.loanId:c.name===item.name&&c.book===item.book&&c.loanDate===item.loanDate)?old:[item,...old]);setFeedback("Registro de empréstimo cancelado.");}
-  const [loaded,setLoaded]=useState(false);
-  const [storageError,setStorageError]=useState(false);
   const [showNotices,setShowNotices]=useState(false);
   const [feedback,setFeedback]=useState("");
-  useEffect(()=>{
-    try {
-      const raw=localStorage.getItem("kaavora-preferencias-v1");
-      if(raw){
-        const saved=JSON.parse(raw);
-        if(Number.isInteger(saved.schoolYear)&&saved.schoolYear>=2026)setSchoolYear(saved.schoolYear);
-        if(Array.isArray(saved.yearHistory))setYearHistory(saved.yearHistory);
-        if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);
-      }
-    } catch {setStorageError(true);}
-    setLoaded(true);
-  },[]);
-  useEffect(()=>{
-    if(!loaded)return;
-    try {localStorage.setItem("kaavora-preferencias-v1",JSON.stringify({accessEvents,schoolYear,yearHistory}));}
-    catch {setStorageError(true);}
-  },[accessEvents,schoolYear,yearHistory,loaded]);
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
   const myNotices=selectedRole==="teacher"?notices:[];
   const unread=myNotices.filter(n=>!n.read).length;
-  function closeSchoolYear(year:number,destinations:Record<string,string>):string|null {
-    if(selectedRole!=="admin"||!isDemoLoggedIn||year!==schoolYear||yearHistory.some(h=>h.year===year))return "Encerramento não autorizado ou já realizado.";
-    const directory=studentDirectory(classes,students);const newStudents:ClassMap={};const newClasses:ClassMap=Object.fromEntries(Object.entries(classes).map(([g,c])=>[g,[...c]]));
-    const moves=new Map<string,{className:string;grade:string;year:string}|null>();let promoted=0,retained=0,graduated=0;
-    for(const d of directory){const key=studentKey(d.className,d.name),target=destinations[key],nextGrade=gradeOrder[gradeOrder.indexOf(d.grade)+1];
-      if(target==="__graduate"){if(d.grade!=="3º ano"||loans.some(l=>l.name===d.name&&l.className===d.className&&loanActive(l,libraryCancellations)))return "Formando inválido ou com empréstimo pendente.";moves.set(key,null);graduated++;continue;}
-      if(target!==d.className&&(!nextGrade||!(target===nextClass(d.grade,d.className)||(classes[nextGrade]||[]).includes(target))))return "Destino inválido.";
-      const grade=target===d.className?d.grade:nextGrade;if((newStudents[target]||[]).some(n=>sameTeacher(n,d.name)))return "Há alunos homônimos na turma de destino. Revise os cadastros antes de encerrar.";
-      newStudents[target]=[...(newStudents[target]||[]),d.name];if(!newClasses[grade].includes(target))newClasses[grade].push(target);
-      moves.set(key,{className:target,grade,year:grade+("6789".includes(grade[0])?" do Ensino Fundamental":" do Ensino Médio")});if(target===d.className)retained++;else promoted++;
+  const closingYear=useRef(false);
+  async function closeSchoolYear(year:number,destinations:Record<string,string>):Promise<string|null>{
+    if(!token||selectedRole!=="admin"||year!==schoolYear||closingYear.current)return "Encerramento indisponível.";
+    const review:Record<string,object>={};
+    for(const item of studentDirectory(classes,students)){
+      const key=studentKey(item.className,item.name);
+      const id=studentIds.current.get(key),from=classIds.current.get(item.className),target=destinations[key];
+      if(!id||!from||!target)return "Revise os cadastros e os destinos de todos os alunos.";
+      if(target==="__graduate")review[id]={action:"graduate",from};
+      else if(target===item.className)review[id]={action:"retain",from};
+      else review[id]={action:"promote",from,target:classIds.current.get(target),label:target.slice(target.indexOf(" ")+1)};
     }
-    const removed=loans.filter(l=>moves.get(studentKey(l.className,l.name))===null);
-    // Legacy cancellations without class or ID must not be removed ambiguously.
-    if(libraryCancellations.some(c=>!c.loanId&&removed.some(l=>l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)&&loans.some(l=>!removed.includes(l)&&l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)))return "Há registros antigos ambíguos na biblioteca. Revise antes de encerrar.";
-    setLibraryCancellations(old=>old.filter(c=>!removed.some(l=>c.loanId?c.loanId===loanKey(l):l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)));
-    setLoans(old=>old.flatMap(l=>{const m=moves.get(studentKey(l.className,l.name));return m===null?[]:[m?{...l,...m}:l];}));
-    setStudents(newStudents);setClasses(newClasses);setYearHistory(old=>[...old,{year,at:new Date().toISOString(),by:username.trim(),promoted,retained,graduated}]);setSchoolYear(year+1);return null;
+    closingYear.current=true;
+    try{
+      await rpc(token,"close_school_year",{p_year:year,p_review:review});
+      await Promise.all([refreshSchedule(token),loadLibrary(token),loadAdminHistory(token)]).catch(()=>{if(activeSession.current===token)setFeedback("Ano encerrado. Entre novamente para atualizar o painel.");});
+      return null;
+    }catch{return "Não foi possível encerrar o ano letivo. Atualize os dados e revise as pendências.";}
+    finally{closingYear.current=false;}
   }
   const [profileId,setProfileId]=useState("");
   const reservationWrite=useRef(false);
@@ -575,12 +557,12 @@ export default function Home() {
     from.setDate(from.getDate()-7);
     const until=new Date(from);
     until.setDate(until.getDate()+62);
-    const [rooms,slots,rows,calendar,config,people]:[Space[],Slot[],Row[],Calendar[],{opens:string;closes:string;saturday:boolean;loan_days:number}[],{id:string;name:string;role:string;active:boolean}[]]=await Promise.all([
+    const [rooms,slots,rows,calendar,config,people]:[Space[],Slot[],Row[],Calendar[],{opens:string;closes:string;saturday:boolean;loan_days:number;school_year:number}[],{id:string;name:string;role:string;active:boolean}[]]=await Promise.all([
       authRequest("/rest/v1/spaces?select=id,name,active,space_type,capacity&order=name","GET",access),
       authRequest("/rest/v1/school_slots?select=id,starts,ends,enabled&order=id","GET",access),
       authRequest("/rest/v1/reservations?select=id,space_id,teacher_id,day,slot_id,status,purpose,reason","GET",access),
       rpc(access,"reservation_calendar",{p_start:from.toISOString().slice(0,10),p_end:until.toISOString().slice(0,10)}),
-      authRequest("/rest/v1/school_settings?select=opens,closes,saturday,loan_days","GET",access),
+      authRequest("/rest/v1/school_settings?select=opens,closes,saturday,loan_days,school_year","GET",access),
       authRequest("/rest/v1/staff_profiles?select=id,name,role,active","GET",access),
     ]);
     if(activeSession.current!==access)return;
@@ -592,6 +574,7 @@ export default function Home() {
     setSpaces(rooms.filter(r=>r.active).map(r=>({id:r.id,name:r.name,type:r.space_type,capacity:r.capacity})));
     setUsers(people.filter(p=>p.active).map(p=>({id:p.id,name:p.name,role:p.role==="teacher"?"Professor":p.role==="librarian"?"Bibliotecário":"Direção",status:"Ativo",access:"Conta individual"})));
     const school=config[0];
+    if(school?.school_year)setSchoolYear(school.school_year);
     if(school)setSettings({slots:slots.filter(x=>x.enabled).map(x=>times.get(x.id)!),opens:school.opens.slice(0,5),closes:school.closes.slice(0,5),saturday:school.saturday,loanDays:school.loan_days});
     slotIds.current=new Map(slots.map(x=>[times.get(x.id)!,x.id]));
     setScheduleError("");
@@ -687,6 +670,15 @@ export default function Home() {
       await loadNotices(token,profileId);
     }catch{if(activeSession.current===token)setFeedback("Não foi possível atualizar as notificações.");}
   }
+  async function loadAdminHistory(access:string){
+    const [counts,closures]:[AccessEvent[],{school_year:number;created_at:string;promoted:number;retained:number;graduated:number;actor:{name:string}|null}[]]=await Promise.all([
+      rpc(access,"school_access_counts",{}),
+      authRequest("/rest/v1/year_closures?select=school_year,created_at,promoted,retained,graduated,actor:staff_profiles(name)&order=school_year.desc","GET",access),
+    ]);
+    if(activeSession.current!==access)return;
+    setAccessEvents(counts);
+    setYearHistory(closures.map(row=>({year:row.school_year,at:row.created_at,by:row.actor?.name||"Direção",promoted:row.promoted,retained:row.retained,graduated:row.graduated})));
+  }
   async function refreshSchedule(access:string){
     try{await loadSchedule(access,{id:profileId,name:username});}
     catch{if(activeSession.current===access)setScheduleError("Não foi possível atualizar a agenda. Recarregue a página para consultar os registros atuais.");}
@@ -750,9 +742,14 @@ export default function Home() {
       setNotices([]);
       if(role==="teacher")data.push(loadNotices(session.access_token,profile.id).catch(()=>setFeedback("Não foi possível carregar as notificações.")));
       if(role!=="teacher")data.push(loadLibrary(session.access_token).catch(()=>setFeedback("Não foi possível carregar a biblioteca.")));
+      setAccessEvents([]);setYearHistory([]);
+      const access=session.access_token;
+      data.push((async()=>{
+        await rpc(access,"record_school_access",{}).catch(()=>setFeedback("Não foi possível registrar este acesso."));
+        if(role==="admin")await loadAdminHistory(access).catch(()=>setFeedback("Não foi possível carregar o histórico administrativo."));
+      })());
       await Promise.all(data);
       setUsername(profile.name);setSelectedRole(role);setDirectionTitle(profile.role==="deputy"?"Vice-diretor":"Diretor");setActiveMenu("Visão geral");setIsDemoLoggedIn(true);
-      const entry={id:crypto.randomUUID(),at:new Date().toISOString(),role};setAccessEvents(old=>[...old,entry].slice(-5000));
     }catch{setToken("");setPassword("");setAuthError("Não foi possível entrar. Confira suas credenciais ou procure a administração.");}finally{setBusy(false);}
   }
   async function changeInitialPassword(event:FormEvent<HTMLFormElement>){
@@ -806,7 +803,6 @@ export default function Home() {
           <header className={styles.topbar}>
             <div className={styles.breadcrumb}>Agenda Felício <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
-              <span className={styles.demoPill}><span /> AMBIENTE DE TESTE</span>
               {selectedRole==="teacher"&&<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>{setShowNotices(v=>!v);void loadNotices(token,profileId).catch(()=>setFeedback("Não foi possível carregar as notificações."));}}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
               <div className={styles.avatar}>{username.trim().charAt(0).toUpperCase()}</div>
             </div>
@@ -815,9 +811,7 @@ export default function Home() {
           <div className={styles.dashboardContent}>
             {scheduleError&&<div role="alert" className={styles.infoStrip}>{scheduleError}</div>}
             {feedback&&<div role="status" className={styles.infoStrip}><Icon name="check" size={18}/><span>{feedback}</span><button type="button" className={styles.tableAction} onClick={()=>setFeedback("")}>Fechar</button></div>}
-            {storageError&&<div role="alert" className={styles.infoStrip}>Não foi possível acessar o armazenamento local. Os registros podem não ser mantidos ao recarregar.</div>}
             {showNotices&&selectedRole==="teacher"&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações de reservas</strong><button className={styles.tableAction} type="button" onClick={()=>void markNoticesRead()}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
-            <div className={styles.demoNotice}><Icon name="bell" size={17} /><span>Dados fictícios. Não insira dados pessoais reais.</span></div>
             <div className={styles.dashboardHeading}>
               <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>{activeMenu === "Visão geral" ? `Olá, ${username.trim()}` : activeMenu}</h1></div>
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
@@ -872,11 +866,11 @@ export default function Home() {
           </form>:<form className={styles.loginForm} onSubmit={handleLogin}>
             <label htmlFor="username">Nome cadastrado</label><input id="username" type="text" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required/>
             <label htmlFor="password">Chave de acesso ou senha pessoal</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
-            <button className={styles.loginSubmit} type="submit" disabled={!loaded||busy||!username.trim()||!password}>{busy?"Entrando...":"Entrar"} <Icon name="chevron" size={17}/></button>
+            <button className={styles.loginSubmit} type="submit" disabled={busy||!username.trim()||!password}>{busy?"Entrando...":"Entrar"} <Icon name="chevron" size={17}/></button>
           </form>}
           <div className={styles.loginHint}><Icon name="info" size={16}/><span>Autenticação individual. Em caso de perda da senha, procure a administração.</span></div>
         </div>
-        <div className={styles.loginCopyright}>Desenvolvido por Kaavora <span>·</span> Ambiente de teste</div>
+        <div className={styles.loginCopyright}>Desenvolvido por Kaavora</div>
       </section>
     </main>
   );
