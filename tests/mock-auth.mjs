@@ -78,7 +78,7 @@ export async function mockAuth(page, options={}) {
     if(path==='/auth/v1/logout'){signedOut=true;return json({});}
     return json({error:'blocked by CI'},403);
   });
-  return {requests, staffActions, signedOut:()=>signedOut};
+  return {requests, staffActions, reservations, signedOut:()=>signedOut};
 }
 export async function login(page,password='Fixture-123456!'){
  await page.getByLabel('Nome cadastrado').fill('Professor Teste CI');
