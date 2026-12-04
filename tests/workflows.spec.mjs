@@ -1,0 +1,75 @@
+import {test,expect} from '@playwright/test';
+import {mockAuth,login} from './mock-auth.mjs';
+const base='http://127.0.0.1:3000';
+test.beforeEach(async({page})=>{
+ await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+});
+async function enter(page,role){
+ await mockAuth(page,{profile:{role}});await page.goto(base);await login(page);
+ await expect(page.getByRole('button',{name:'Sair',exact:true})).toBeVisible();
+}
+const nav=(page,name)=>page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name,exact:true});
+test('professor cria reserva pendente, bloqueia conflito e cancela com justificativa',async({page})=>{
+ await enter(page,'teacher');await nav(page,'Nova reserva').click();
+ await page.getByLabel('Espaço escolar').selectOption('Sala de informática');
+ await page.getByLabel('Data',{exact:true}).fill('2026-12-07');
+ await page.getByRole('checkbox',{name:'07:00–07:50',exact:true}).check();
+ await page.getByLabel('Finalidade').fill('Atividade CI');
+ await page.getByRole('button',{name:'Enviar solicitação'}).click();
+ const row=page.getByRole('row').filter({hasText:'Atividade CI'});
+ await expect(row).toContainText('Pendente');
+ await nav(page,'Nova reserva').click();
+ await page.getByLabel('Espaço escolar').selectOption('Sala de informática');
+ await page.getByLabel('Data',{exact:true}).fill('2026-12-07');
+ await expect(page.getByRole('checkbox',{name:/07:00–07:50/})).toBeDisabled();
+ await nav(page,'Minhas reservas').click();
+ await row.getByRole('button',{name:'Cancelar',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog.getByRole('button',{name:'Cancelar reserva'})).toBeDisabled();
+ await dialog.getByLabel(/Justificativa do cancelamento/).fill('Teste de cancelamento CI');
+ await dialog.getByRole('button',{name:'Cancelar reserva'}).click();
+ await nav(page,'Histórico').click();
+ await expect(page.getByRole('row').filter({hasText:'Atividade CI'})).toContainText('Teste de cancelamento CI');
+});
+test('bibliotecário registra empréstimo e devolução com responsável',async({page})=>{
+ await enter(page,'librarian');await nav(page,'Alunos').click();
+ await page.getByRole('row').filter({hasText:'Lucas Almeida'}).getByRole('button',{name:'Abrir ficha'}).click();
+ await page.getByRole('button',{name:'Novo empréstimo'}).click();
+ await page.getByLabel('Título do livro').fill('Livro fictício CI');
+ await page.getByRole('button',{name:'Registrar empréstimo'}).click();
+ const row=page.getByRole('row').filter({hasText:'Livro fictício CI'});
+ await expect(row).toContainText('Registrado por: Professor Teste CI');
+ await row.getByRole('button',{name:'Registrar devolução'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await nav(page,'Histórico').click();
+ await page.getByRole('button',{name:/Empréstimos registrados/}).click();
+ await expect(page.getByRole('row').filter({hasText:'Livro fictício CI'})).toContainText('Professor Teste CI');
+});
+test('bibliotecário registra avisos repetidos de atraso',async({page})=>{
+ await enter(page,'librarian');await nav(page,'Avisos').click();
+ const row=page.getByRole('row').filter({hasText:'Dom Casmurro'});
+ await row.getByRole('button',{name:'Registrar aviso',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await row.getByRole('button',{name:'Registrar novo aviso'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Confirmar',exact:true}).click();
+ await expect(row.getByText(/Aviso:/)).toHaveCount(2);
+});
+test('bibliotecário não recebe menu de administração',async({page})=>{
+ await enter(page,'librarian');await expect(nav(page,'Usuários')).toHaveCount(0);await expect(nav(page,'Ano letivo')).toHaveCount(0);
+});
+test('diretor pode selecionar os quatro perfis',async({page})=>{
+ await enter(page,'director');await nav(page,'Usuários').click();await page.getByRole('button',{name:'Novo usuário'}).click();
+ await expect(page.getByLabel('Perfil').locator('option')).toHaveCount(4);
+});
+test('vice-diretor não pode selecionar cargos administrativos',async({page})=>{
+ await enter(page,'deputy');await nav(page,'Usuários').click();await page.getByRole('button',{name:'Novo usuário'}).click();
+ await expect(page.getByLabel('Perfil').locator('option')).toHaveCount(2);
+});
+test('encerramento exige revisão e bloqueia formando com empréstimo',async({page})=>{
+ await enter(page,'director');await nav(page,'Ano letivo').click();
+ const close=page.getByRole('button',{name:'Encerrar ano letivo'});
+ await expect(close).toBeDisabled();await page.getByLabel(/Revisei todos/).check();
+ await page.getByLabel(/Digite o ano 2026/).fill('2026');await expect(close).toBeDisabled();
+ await expect(page.getByRole('alert')).toContainText('empréstimos pendentes');
+});
