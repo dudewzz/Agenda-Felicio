@@ -91,3 +91,20 @@ test('agenda atualiza disponibilidade após reserva registrada em outra sessão'
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(slot).toBeEnabled();
 });
+
+for(const role of ['director','deputy','librarian','teacher']){
+ test('notificações pessoais disponíveis para '+role,async({page})=>{
+  const id='00000000-0000-4000-8000-000000000001';
+  await mockAuth(page,{profile:{role},notices:[
+    {id:'own-notice',recipient_id:id,message:'Aviso individual de teste',read_at:null},
+    {id:'other-notice',recipient_id:'other',message:'Aviso de outra conta',read_at:null}
+  ]});
+  await page.goto(base);await login(page);
+  await page.getByRole('button',{name:'Notificações (1)',exact:true}).click();
+  await expect(page.getByText('Nova · Aviso individual de teste')).toBeVisible();
+  await expect(page.getByText('Aviso de outra conta')).toHaveCount(0);
+  await page.getByRole('button',{name:'Marcar como lidas'}).click();
+  await expect(page.getByText('Lida · Aviso individual de teste')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Notificações',exact:true})).toBeVisible();
+ });
+}
