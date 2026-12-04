@@ -107,6 +107,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 const demoBookings=[{date:"2026-12-04",time:"07:00–07:50",space:"Sala de informática",teacher:"João Pereira",purpose:"Aula de informática"},{date:"2026-12-04",time:"08:40–09:30",space:"Sala de vídeo",teacher:"Maria Oliveira",purpose:"Atividade pedagógica"},{date:"2026-12-05",time:"13:00–13:50",space:"Laboratório de ciências",teacher:"Ana Costa",purpose:"Pesquisa orientada"}];
 type BookingStatus = "Pendente" | "Confirmada" | "Recusada" | "Cancelada" | "Utilizada" | "Não utilizada";
+type AccessEvent={id:string;at:string;role:RoleKey};
 type BookingActor = {role:RoleKey;name:string;title?:string};
 type Booking = {createdBy?:BookingActor; actions?:{actor:BookingActor;status:BookingStatus;at:string;reason?:string}[];id:string; date:string; time:string; space:string; teacher:string; purpose:string; status:BookingStatus; rejectionReason?:string; cancellationReason?:string; cancelledBy?:BookingActor; closedAt?:string};
 const initialBookings:Booking[]=demoBookings.map((item,index)=>({...item,id:"demo-"+index,status:"Confirmada"}));
@@ -134,7 +135,7 @@ const loanOverdue=(l:LibraryLoan)=>l.dueDate.split("/").reverse().join("-")<toda
 function studentDirectory(classes:ClassMap,students:ClassMap){return Object.entries(classes).flatMap(([grade,rooms])=>rooms.flatMap(className=>(students[className]||[]).map(name=>({name,grade,className,year:grade+("6789".includes(grade[0])?" do Ensino Fundamental":" do Ensino Médio")}))));}
 type Setter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ManagementProps={loans:LibraryLoan[];setLoans:Setter<LibraryLoan[]>;users:Staff[];setUsers:Setter<Staff[]>;classes:ClassMap;setClasses:Setter<ClassMap>;students:ClassMap;setStudents:Setter<ClassMap>;spaces:SchoolSpace[];setSpaces:Setter<SchoolSpace[]>};
-type ReservationProps=ManagementProps & {bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
+type ReservationProps=ManagementProps & {accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
 function BookingTable({items,onStatus,admin=false,history=false,delegate=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus,reason?:string)=>void;admin?:boolean;history?:boolean;delegate?:boolean}) {
  const [pendingCancel,setPendingCancel]=useState<Booking|null>(null);
  const [rejecting,setRejecting]=useState(false);
@@ -213,12 +214,20 @@ function SectionTitle({ eyebrow, title, description, action }: { eyebrow: string
   return <div className={styles.sectionTitle}><div><span className={styles.eyebrow}>{eyebrow}</span><h2>{title}</h2>{description && <p>{description}</p>}</div>{action && <button className={styles.primaryAction} type="button"><Icon name="plus" size={16}/>{action}</button>}</div>;
 }
 
-function AdminOverview({ setActiveMenu }: { setActiveMenu:(menu:string)=>void }) {
- const bars=[38,54,46,72,61,88,68];
+function AdminOverview({setActiveMenu,bookings,users,spaces,loans,libraryCancellations,accessEvents}: ReservationProps & {setActiveMenu:(menu:string)=>void}) {
+ const today=todayKey();const activeLoans=loans.filter(l=>loanActive(l,libraryCancellations));
+ const monthBookings=bookings.filter(b=>b.date.startsWith(today.slice(0,7))).length;
+ const pending=bookings.filter(b=>b.status==="Pendente").length;
+ const overdue=activeLoans.filter(loanOverdue).length;
+ const dayKey=(at:string)=>new Date(at).toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+ const days=Array.from({length:7},(_,i)=>{const d=new Date(today+"T12:00:00");d.setDate(d.getDate()-6+i);const key=calendarDate(d.getFullYear(),d.getMonth(),d.getDate());return {key,label:displayDate(key).slice(0,5),count:accessEvents.filter(e=>dayKey(e.at)===key).length};});
+ const max=Math.max(1,...days.map(d=>d.count));
+ const movements=[...bookings.flatMap(b=>(b.actions||[]).map((a,i)=>({id:b.id+"-"+i,title:"Reserva · "+a.status,detail:b.space+" · "+a.actor.name+" ("+(a.actor.title||roles[a.actor.role].name)+")",at:a.at}))),...loans.flatMap(l=>[...(l.returnedAt?[{id:loanKey(l)+"-returned",title:"Devolução registrada",detail:l.book+" · "+(l.returnedBy||"Responsável não registrado"),at:l.returnedAt}]:[]),...(l.warnings||[]).map((w,i)=>({id:loanKey(l)+"-warning-"+i,title:"Aviso de cobrança",detail:l.book+" · "+w.by,at:w.at}))]),...libraryCancellations.map(c=>({id:c.id,title:"Empréstimo cancelado",detail:c.book+" · "+c.by,at:c.at}))].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,6);
+ const distribution=["Professor","Bibliotecário","Diretor","Vice-diretor"].map(role=>({role,count:users.filter(u=>u.role===role).length})).filter(x=>x.count>0);
  return <div className={styles.roleContent}><div className={styles.adminStats}>
- <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>80</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>46</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>08</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>32</strong></article></div>
- <div className={styles.adminAnalytics}><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ACESSOS</span><h2>Acessos por dia</h2></div><span className={styles.chartBadge}>Dados de teste</span></div><div className={styles.chartSummary}><strong>342</strong><span>acessos nesta semana</span></div><div className={styles.barChart} role="img" aria-label="Gráfico demonstrativo de acessos de segunda a domingo">{bars.map((height,index)=><div className={styles.barColumn} key={index}><div className={styles.barTrack}><i style={{height:height+"%"}}/></div><span>{["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][index]}</span></div>)}</div><p className={styles.chartFootnote}>Dados de exemplo.</p></section><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div><ul className={styles.activityList}><li><span className={styles.activityDot}/><div><strong>Nova reserva registrada</strong><small>Sala de vídeo · Exemplo</small></div><time>Hoje</time></li><li><span className={styles.activityDot}/><div><strong>Usuário adicionado</strong><small>Professor · Exemplo</small></div><time>Ontem</time></li><li><span className={styles.activityDot}/><div><strong>Empréstimo atualizado</strong><small>Biblioteca · Exemplo</small></div><time>Ontem</time></li></ul></section></div>
- <div className={styles.adminBottomGrid}><section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}><div><span>Professores</span><strong>74</strong><i><b style={{width:"92.5%"}}/></i></div><div><span>Bibliotecários</span><strong>06</strong><i><b style={{width:"7.5%"}}/></i></div></div></section><section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Acompanhar pendências</h2><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Reservas")}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>Solicitações e agendamentos</small></span><Icon name="chevron" size={15}/></button><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Biblioteca")}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>Empréstimos e atrasos</small></span><Icon name="chevron" size={15}/></button></section></div></div>;
+ <article className={styles.statFeature}><span className={styles.statIcon}><Icon name="users" size={19}/></span><small>USUÁRIOS CADASTRADOS</small><strong>{users.length}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="calendar" size={19}/></span><small>RESERVAS NO MÊS</small><strong>{monthBookings}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="building" size={19}/></span><small>ESPAÇOS ATIVOS</small><strong>{spaces.length}</strong></article><article className={styles.statFeature}><span className={styles.statIcon}><Icon name="book" size={19}/></span><small>EMPRÉSTIMOS ATIVOS</small><strong>{activeLoans.length}</strong></article></div>
+ <div className={styles.adminAnalytics}><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ACESSOS</span><h2>Acessos por dia</h2></div><span className={styles.chartBadge}>Dados locais</span></div><div className={styles.chartSummary}><strong>{days.reduce((sum,d)=>sum+d.count,0)}</strong><span>entradas nos últimos 7 dias</span></div><div className={styles.barChart} role="img" aria-label={days.map(d=>d.label+": "+d.count+" entradas").join("; ")}>{days.map(d=><div className={styles.barColumn} key={d.key} title={d.count+" entradas"}><div className={styles.barTrack}><i style={{height:(d.count/max*100)+"%"}}/></div><span>{d.label} · {d.count}</span></div>)}</div><p className={styles.chartFootnote}>Entradas no ambiente de teste, registradas neste navegador.</p></section><section className={styles.panel}><div className={styles.panelHeading}><div><span className={styles.eyebrow}>ATIVIDADE RECENTE</span><h2>Movimentações</h2></div><Icon name="clock" size={18}/></div><ul className={styles.activityList}>{movements.map(m=><li key={m.id}><span className={styles.activityDot}/><div><strong>{m.title}</strong><small>{m.detail}</small></div><time>{new Date(m.at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</time></li>)}</ul>{!movements.length&&<div className={styles.emptyState}><h3>Nenhuma movimentação registrada</h3></div>}</section></div>
+ <div className={styles.adminBottomGrid}><section className={styles.panel}><span className={styles.eyebrow}>DISTRIBUIÇÃO</span><h2>Usuários por perfil</h2><div className={styles.distribution}>{distribution.map(d=><div key={d.role}><span>{d.role}</span><strong>{d.count}</strong><i><b style={{width:(d.count/Math.max(1,users.length)*100)+"%"}}/></i></div>)}</div></section><section className={styles.panel}><span className={styles.eyebrow}>ATENÇÃO</span><h2>Acompanhar pendências</h2><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Reservas")}><Icon name="calendar" size={18}/><span><strong>Reservas</strong><small>{pending} solicitações pendentes</small></span><Icon name="chevron" size={15}/></button><button type="button" className={styles.attentionItem} onClick={()=>setActiveMenu("Biblioteca")}><Icon name="book" size={18}/><span><strong>Biblioteca</strong><small>{overdue} empréstimos em atraso</small></span><Icon name="chevron" size={15}/></button></section></div></div>;
 }
 
 function AdminUsers({users,setUsers,bookings}:ReservationProps) {
@@ -360,7 +369,7 @@ function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: Reserv
     return <div className={styles.roleContent}><SectionTitle eyebrow="AGENDA ESCOLAR" title="Histórico" description={role==="admin"?"Cancelamentos e recusas da direção.":"Suas reservas canceladas ou recusadas."}/><BookingTable items={items} onStatus={reservation.onStatus} admin={role==="admin"} history/></div>;
   }
   if (role === "admin") {
-    if (menu === "Visão geral") return <AdminOverview setActiveMenu={setActiveMenu}/>;
+    if (menu === "Visão geral") return <AdminOverview {...reservation} setActiveMenu={setActiveMenu}/>;
     if (menu === "Usuários") return <AdminUsers {...reservation}/>;
     if (menu === "Turmas") return <AdminClasses {...reservation}/>;
     if (menu === "Espaços") return <AdminSpaces {...reservation}/>;
@@ -387,6 +396,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [isDemoLoggedIn, setIsDemoLoggedIn] = useState(false);
   const [bookings,setBookings]=useState<Booking[]>(initialBookings);
+  const [accessEvents,setAccessEvents]=useState<AccessEvent[]>([]);
   const [loans,setLoans]=useState(initialLoans);
   const [users,setUsers]=useState(initialStaff),[classes,setClasses]=useState(initialClasses),[students,setStudents]=useState(initialStudents),[spaces,setSpaces]=useState(initialSpaces);
   type Notice={id:string;teacher:string;text:string;read:boolean};
@@ -400,15 +410,15 @@ export default function Home() {
   useEffect(()=>{
     try {
       const raw=localStorage.getItem("kaavora-reservas-v1");
-      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);if(Array.isArray(saved.users))setUsers(saved.users);if(saved.classes&&typeof saved.classes==="object")setClasses(saved.classes);if(saved.students&&typeof saved.students==="object")setStudents(saved.students);if(Array.isArray(saved.loans))setLoans(saved.loans);if(Array.isArray(saved.spaces))setSpaces(saved.spaces);if(Array.isArray(saved.libraryCancellations))setLibraryCancellations(saved.libraryCancellations);}}
+      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);if(Array.isArray(saved.users))setUsers(saved.users);if(saved.classes&&typeof saved.classes==="object")setClasses(saved.classes);if(saved.students&&typeof saved.students==="object")setStudents(saved.students);if(Array.isArray(saved.loans))setLoans(saved.loans);if(Array.isArray(saved.spaces))setSpaces(saved.spaces);if(Array.isArray(saved.libraryCancellations))setLibraryCancellations(saved.libraryCancellations);}}
     } catch {setStorageError(true);}
     setLoaded(true);
   },[]);
   useEffect(()=>{
     if(!loaded)return;
-    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices,libraryCancellations,users,classes,students,spaces,loans}));}
+    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents}));}
     catch {setStorageError(true);}
-  },[bookings,notices,libraryCancellations,users,classes,students,spaces,loans,loaded]);
+  },[bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,loaded]);
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
   const myNotices=selectedRole==="teacher"?notices.filter(n=>sameTeacher(n.teacher,username)):[];
   const unread=myNotices.filter(n=>!n.read).length;
@@ -440,6 +450,7 @@ export default function Home() {
     if (!selectedRole || !username.trim() || !password.trim()) return;
     setActiveMenu("Visão geral");
     setIsDemoLoggedIn(true);
+    const entry={id:crypto.randomUUID(),at:new Date().toISOString(),role:selectedRole};setAccessEvents(old=>[...old,entry].slice(-5000));
   }
 
   function logout() {
@@ -493,7 +504,7 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
+            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
             <footer className={styles.dashboardFooter}>Kaavora · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
