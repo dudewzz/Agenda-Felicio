@@ -29,7 +29,7 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: 3.4.0
+          version: 3.5.0
 
       - name: Instalar age
         run: |
@@ -67,14 +67,14 @@ jobs:
             supabase db start
             popd >/dev/null
 
-            if ! {
-              echo "BEGIN;"
-              cat "$dump_dir/roles.sql" "$dump_dir/schema.sql"
-              echo "SET session_replication_role = replica;"
-              cat "$dump_dir/data.sql"
-              echo "COMMIT;"
-            } | docker exec -i supabase_db_agenda-restore psql -X -U postgres --set ON_ERROR_STOP=1 --set VERBOSITY=sqlstate >"$restore_dir/restore.log" 2>&1; then
-              grep -E '^ERROR: +[[:alnum:]]{5}$' "$restore_dir/restore.log" || true
+            for file in roles.sql schema.sql data.sql; do
+              docker cp "$dump_dir/$file" "supabase_db_agenda-restore:/tmp/$file"
+            done
+            if ! docker exec supabase_db_agenda-restore psql -X -U postgres \
+              --single-transaction --set ON_ERROR_STOP=1 --set VERBOSITY=sqlstate \
+              --file /tmp/roles.sql --file /tmp/schema.sql \
+              --command 'SET session_replication_role = replica' --file /tmp/data.sql >"$restore_dir/restore.log" 2>&1; then
+              grep -E '^psql:/tmp/(roles|schema|data)\.sql:[0-9]+: ERROR: +[[:alnum:]]{5}$' "$restore_dir/restore.log" || true
               echo "::error::A restauração da cópia no banco temporário falhou."
               exit 1
             fi
