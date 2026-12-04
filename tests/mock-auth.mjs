@@ -15,6 +15,7 @@ export async function mockAuth(page, options={}) {
     {id:'graduate',student_id:'mariana',book:'O Pequeno Príncipe',borrowed_at:'2026-12-02T12:00:00Z',due_date:'2026-12-10',created_by:profile.id},
   ];
   const warnings=[];
+  const notices=(options.notices||[]).map(n=>({...n}));
   await page.route(endpoint+'/**',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     requests.push(path);
@@ -54,6 +55,15 @@ export async function mockAuth(page, options={}) {
     if(path==='/rest/v1/students')return json([{id:'lucas',class_id:'6a',name:'Lucas Almeida'},{id:'ana',class_id:'2a',name:'Ana Souza'},{id:'mariana',class_id:'3a',name:'Mariana Alves'}]);
     if(path==='/rest/v1/loans')return json(loans);
     if(path==='/rest/v1/loan_warnings')return json(warnings);
+    if(path==='/rest/v1/notifications'){
+      const recipient=url.searchParams.get('recipient_id');
+      return json(notices.filter(n=>recipient==='eq.'+profile.id&&n.recipient_id===profile.id));
+    }
+    if(path==='/rest/v1/rpc/mark_school_notices_read'){
+      const {p_ids}=req.postDataJSON();
+      for(const n of notices)if(n.recipient_id===profile.id&&p_ids.includes(n.id))n.read_at='2026-12-03T12:00:00Z';
+      return json(null);
+    }
     if(path==='/rest/v1/rpc/create_reservation'){
       const {p_space,p_day,p_teacher,p_slots,p_purpose}=req.postDataJSON();
       const rows=p_slots.map(slot=>({id:'booking-'+slot,space_id:p_space,teacher_id:p_teacher,day:p_day,slot_id:slot,purpose:p_purpose,status:'pending'}));
