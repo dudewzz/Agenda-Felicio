@@ -25,6 +25,7 @@ const roles: Record<RoleKey, {
       { label: "Visão geral", icon: "grid", description: "Resumo da plataforma e seus principais módulos." },
       { label: "Usuários", icon: "users", description: "Gerenciamento das contas e dos perfis da plataforma." },
       { label: "Turmas", icon: "users", description: "Cadastro das turmas por ano escolar." },
+      { label: "Ano letivo", icon: "calendar", description: "Revisão de promoção e encerramento do ano." },
       { label: "Espaços", icon: "building", description: "Cadastro, horários e situação dos espaços escolares." },
       { label: "Reservas", icon: "calendar", description: "Consulta das reservas registradas na escola." },
       { label: "Biblioteca", icon: "book", description: "Acompanhamento geral da biblioteca e dos empréstimos." },
@@ -139,7 +140,8 @@ type SchoolSettings={slots:string[];opens:string;closes:string;saturday:boolean;
 const defaultSettings:SchoolSettings={slots:[...schoolSlots],opens:"07:00",closes:"17:30",saturday:false,loanDays:7};
 function permitted(settings:SchoolSettings,date:string,slot:string){const day=new Date(date+"T12:00:00").getDay();return day>=1&&day<=(settings.saturday?6:5)&&settings.slots.includes(slot)&&slot.slice(0,5)>=settings.opens&&slot.slice(-5)<=settings.closes;}
 function readSettings(value:unknown):SchoolSettings{if(!value||typeof value!=="object")return defaultSettings;const x=value as Partial<SchoolSettings>;return {slots:Array.isArray(x.slots)?schoolSlots.filter(t=>x.slots!.includes(t)):defaultSettings.slots,opens:typeof x.opens==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.opens)?x.opens:defaultSettings.opens,closes:typeof x.closes==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.closes)?x.closes:defaultSettings.closes,saturday:x.saturday===true,loanDays:Number.isInteger(x.loanDays)&&x.loanDays!>=1&&x.loanDays!<=365?x.loanDays!:7};}
-type ReservationProps=ManagementProps & {settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
+type YearClosure={year:number;at:string;by:string;promoted:number;retained:number;graduated:number};
+type ReservationProps=ManagementProps & {schoolYear:number;yearHistory:YearClosure[];onYearClose:(year:number,destinations:Record<string,string>)=>string|null;settings:SchoolSettings;setSettings:Setter<SchoolSettings>;accessEvents:AccessEvent[];bookings:Booking[]; username:string; libraryCancellations:LibraryCancellation[]; onLibraryCancel:(item:LibraryCancellation)=>void; onCreate:(items:Booking[])=>boolean; onStatus:(id:string,status:BookingStatus,reason?:string)=>void};
 function BookingTable({items,onStatus,admin=false,history=false,delegate=false}:{items:Booking[];onStatus:(id:string,status:BookingStatus,reason?:string)=>void;admin?:boolean;history?:boolean;delegate?:boolean}) {
  const [pendingCancel,setPendingCancel]=useState<Booking|null>(null);
  const [rejecting,setRejecting]=useState(false);
@@ -366,6 +368,18 @@ function LibrarianHistory(reservation:ReservationProps) {
  return <div className={styles.roleContent}><SectionTitle eyebrow="HISTÓRICO" title="Histórico" description="Consulte seus cancelamentos e as devoluções registradas pela biblioteca."/><div className={styles.historyTabs} role="group" aria-label="Tipo de histórico"><button type="button" aria-pressed={tab==="reservations"} onClick={()=>setTab("reservations")}>Reservas canceladas ({bookings.length})</button><button type="button" aria-pressed={tab==="loans"} onClick={()=>setTab("loans")}>Empréstimos cancelados ({items.length})</button><button type="button" aria-pressed={tab==="returned"} onClick={()=>setTab("returned")}>Empréstimos registrados ({returned.length})</button></div>{tab==="reservations"?<BookingTable items={bookings} onStatus={reservation.onStatus} delegate history/>:tab==="returned"?<div className={styles.panel}><div className={styles.tableHeading}><strong>Livros devolvidos</strong></div>{returned.length===0?<div className={styles.emptyState}><h3>Nenhum livro devolvido</h3></div>:<div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ALUNO</th><th>TURMA</th><th>LIVRO</th><th>EMPRÉSTIMO</th><th>DEVOLUÇÃO</th><th>RESPONSÁVEL</th></tr></thead><tbody>{returned.map(l=><tr key={loanKey(l)}><td><strong>{l.name}</strong></td><td>{l.className}</td><td>{l.book}</td><td>{l.loanDate}</td><td>{new Date(l.returnedAt!).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}<small>Devolvido</small></td><td>{l.returnedBy||"Não registrado"}</td></tr>)}</tbody></table></div>}</div>:<div className={styles.panel}>{items.length===0?<div className={styles.emptyState}><h3>Nenhum empréstimo cancelado</h3></div>:<div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ALUNO</th><th>LIVRO</th><th>EMPRÉSTIMO</th><th>CANCELADO EM</th><th>RESPONSÁVEL</th></tr></thead><tbody>{items.map(c=><tr key={c.id}><td>{c.name}</td><td>{c.book}</td><td>{c.loanDate}</td><td>{new Date(c.at).toLocaleString("pt-BR")}</td><td>{c.by}{c.reason&&<small>Justificativa: {c.reason}</small>}</td></tr>)}</tbody></table></div>}</div>}</div>;
 }
 
+const gradeOrder=["6º ano","7º ano","8º ano","9º ano","1º ano","2º ano","3º ano"];
+const studentKey=(className:string,name:string)=>JSON.stringify([className,name]);
+function nextClass(grade:string,className:string){const next=gradeOrder[gradeOrder.indexOf(grade)+1];return next?next.replace(" ano","")+className.slice(className.indexOf(" ")):"__graduate";}
+function YearReview({classes,students,loans,libraryCancellations,schoolYear,yearHistory,onYearClose}:ReservationProps){
+ const directory=studentDirectory(classes,students);
+ const [choices,setChoices]=useState<Record<string,string>>({}),[reviewed,setReviewed]=useState(false),[confirmation,setConfirmation]=useState(""),[message,setMessage]=useState("");
+ const destinations=Object.fromEntries(directory.map(d=>[studentKey(d.className,d.name),choices[studentKey(d.className,d.name)]??nextClass(d.grade,d.className)]));
+ const count=(kind:string)=>directory.filter(d=>kind==="graduated"?destinations[studentKey(d.className,d.name)]==="__graduate":kind==="retained"?destinations[studentKey(d.className,d.name)]===d.className:destinations[studentKey(d.className,d.name)]!=="__graduate"&&destinations[studentKey(d.className,d.name)]!==d.className).length;
+ const pending=directory.filter(d=>destinations[studentKey(d.className,d.name)]==="__graduate"&&loans.some(l=>l.name===d.name&&l.className===d.className&&loanActive(l,libraryCancellations)));
+ return <div className={styles.roleContent}><SectionTitle eyebrow="ORGANIZAÇÃO ESCOLAR" title={"Ano letivo "+schoolYear} description="Revise a promoção de cada aluno antes de iniciar o próximo ano."/><div className={styles.reservationSummary}><div><small>AVANÇAM</small><strong>{count("promoted")}</strong></div><div><small>PERMANECEM</small><strong>{count("retained")}</strong></div><div><small>FORMANDOS</small><strong>{count("graduated")}</strong></div></div><section className={styles.panel}><div className={styles.tableHeading}><strong>Revisão individual</strong></div><div className={styles.tableScroll}><table className={styles.dataTable}><thead><tr><th>ALUNO</th><th>TURMA ATUAL</th><th>DESTINO</th><th>PENDÊNCIA</th></tr></thead><tbody>{directory.map(d=>{const key=studentKey(d.className,d.name),next=nextClass(d.grade,d.className),nextGrade=gradeOrder[gradeOrder.indexOf(d.grade)+1];return <tr key={key}><td>{d.name}</td><td>{d.className}</td><td><select className={styles.inlineSelect} aria-label={"Destino de "+d.name} value={destinations[key]} onChange={e=>{setChoices(old=>({...old,[key]:e.target.value}));setReviewed(false);setConfirmation("");}}><option value={d.className}>Permanece · {d.className}</option>{next==="__graduate"?<option value={next}>Formado · excluir cadastro</option>:[...new Set([next,...(classes[nextGrade]||[])])].map(c=><option key={c} value={c}>Avança · {c}</option>)}</select></td><td>{pending.some(p=>studentKey(p.className,p.name)===key)?"Livro pendente":"—"}</td></tr>})}</tbody></table></div></section><section className={styles.panel}><h2>Confirmar encerramento</h2><p>Os formandos terão cadastro e registros vinculados excluídos. Os demais manterão seu histórico. Turmas de destino ausentes serão criadas.</p><form className={styles.inlineEditor} onSubmit={e=>{e.preventDefault();if(!reviewed||confirmation!==String(schoolYear)||pending.length)return;const error=onYearClose(schoolYear,destinations);setMessage(error||"Ano letivo encerrado com sucesso.");if(!error){setReviewed(false);setConfirmation("");setChoices({});}}}><label className={styles.checkSetting}><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> Revisei todos os alunos, inclusive reprovados.</label><label>Digite o ano {schoolYear} para confirmar<input value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>{pending.length>0&&<p role="alert">Resolva os empréstimos pendentes dos formandos antes de encerrar.</p>}<button className={styles.primaryAction} disabled={!reviewed||confirmation!==String(schoolYear)||pending.length>0||!directory.length}>Encerrar ano letivo</button>{message&&<p role="status">{message}</p>}</form></section><section className={styles.panel}><h2>Encerramentos anteriores</h2>{yearHistory.length?yearHistory.map(h=><p key={h.year}>{h.year} · {h.promoted} promovidos · {h.retained} permaneceram · {h.graduated} formandos · {h.by} · {new Date(h.at).toLocaleString("pt-BR")}</p>):<p>Nenhum encerramento registrado.</p>}</section></div>;
+}
+
 function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: ReservationProps & { role: RoleKey; menu: string; setActiveMenu:(menu:string)=>void }) {
   if(menu==="Histórico"){
     if(role==="librarian")return <LibrarianHistory {...reservation}/>;
@@ -376,6 +390,7 @@ function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: Reserv
     if (menu === "Visão geral") return <AdminOverview {...reservation} setActiveMenu={setActiveMenu}/>;
     if (menu === "Usuários") return <AdminUsers {...reservation}/>;
     if (menu === "Turmas") return <AdminClasses {...reservation}/>;
+    if (menu === "Ano letivo") return <YearReview {...reservation}/>;
     if (menu === "Espaços") return <AdminSpaces {...reservation}/>;
     if (menu === "Reservas") return <AdminReservations {...reservation}/>;
     if (menu === "Biblioteca") return <AdminLibrary {...reservation}/>;
@@ -402,6 +417,7 @@ export default function Home() {
   const [bookings,setBookings]=useState<Booking[]>(initialBookings);
   const [accessEvents,setAccessEvents]=useState<AccessEvent[]>([]);
   const [settings,setSettings]=useState(defaultSettings);
+  const [schoolYear,setSchoolYear]=useState(2026),[yearHistory,setYearHistory]=useState<YearClosure[]>([]);
   const [loans,setLoans]=useState(initialLoans);
   const [users,setUsers]=useState(initialStaff),[classes,setClasses]=useState(initialClasses),[students,setStudents]=useState(initialStudents),[spaces,setSpaces]=useState(initialSpaces);
   type Notice={id:string;teacher:string;text:string;read:boolean};
@@ -415,18 +431,36 @@ export default function Home() {
   useEffect(()=>{
     try {
       const raw=localStorage.getItem("kaavora-reservas-v1");
-      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);setSettings(readSettings(saved.settings));if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);if(Array.isArray(saved.users))setUsers(saved.users);if(saved.classes&&typeof saved.classes==="object")setClasses(saved.classes);if(saved.students&&typeof saved.students==="object")setStudents(saved.students);if(Array.isArray(saved.loans))setLoans(saved.loans);if(Array.isArray(saved.spaces))setSpaces(saved.spaces);if(Array.isArray(saved.libraryCancellations))setLibraryCancellations(saved.libraryCancellations);}}
+      if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.bookings)&&Array.isArray(saved.notices)){setBookings(saved.bookings);setNotices(saved.notices);setSettings(readSettings(saved.settings));if(Number.isInteger(saved.schoolYear)&&saved.schoolYear>=2026)setSchoolYear(saved.schoolYear);if(Array.isArray(saved.yearHistory))setYearHistory(saved.yearHistory);if(Array.isArray(saved.accessEvents))setAccessEvents(saved.accessEvents);if(Array.isArray(saved.users))setUsers(saved.users);if(saved.classes&&typeof saved.classes==="object")setClasses(saved.classes);if(saved.students&&typeof saved.students==="object")setStudents(saved.students);if(Array.isArray(saved.loans))setLoans(saved.loans);if(Array.isArray(saved.spaces))setSpaces(saved.spaces);if(Array.isArray(saved.libraryCancellations))setLibraryCancellations(saved.libraryCancellations);}}
     } catch {setStorageError(true);}
     setLoaded(true);
   },[]);
   useEffect(()=>{
     if(!loaded)return;
-    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings}));}
+    try {localStorage.setItem("kaavora-reservas-v1",JSON.stringify({bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings,schoolYear,yearHistory}));}
     catch {setStorageError(true);}
-  },[bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings,loaded]);
+  },[bookings,notices,libraryCancellations,users,classes,students,spaces,loans,accessEvents,settings,schoolYear,yearHistory,loaded]);
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(""),4500);return()=>clearTimeout(timer);},[feedback]);
   const myNotices=selectedRole==="teacher"?notices.filter(n=>sameTeacher(n.teacher,username)):[];
   const unread=myNotices.filter(n=>!n.read).length;
+  function closeSchoolYear(year:number,destinations:Record<string,string>):string|null {
+    if(selectedRole!=="admin"||!isDemoLoggedIn||year!==schoolYear||yearHistory.some(h=>h.year===year))return "Encerramento não autorizado ou já realizado.";
+    const directory=studentDirectory(classes,students);const newStudents:ClassMap={};const newClasses:ClassMap=Object.fromEntries(Object.entries(classes).map(([g,c])=>[g,[...c]]));
+    const moves=new Map<string,{className:string;grade:string;year:string}|null>();let promoted=0,retained=0,graduated=0;
+    for(const d of directory){const key=studentKey(d.className,d.name),target=destinations[key],nextGrade=gradeOrder[gradeOrder.indexOf(d.grade)+1];
+      if(target==="__graduate"){if(d.grade!=="3º ano"||loans.some(l=>l.name===d.name&&l.className===d.className&&loanActive(l,libraryCancellations)))return "Formando inválido ou com empréstimo pendente.";moves.set(key,null);graduated++;continue;}
+      if(target!==d.className&&(!nextGrade||!(target===nextClass(d.grade,d.className)||(classes[nextGrade]||[]).includes(target))))return "Destino inválido.";
+      const grade=target===d.className?d.grade:nextGrade;if((newStudents[target]||[]).some(n=>sameTeacher(n,d.name)))return "Há alunos homônimos na turma de destino. Revise os cadastros antes de encerrar.";
+      newStudents[target]=[...(newStudents[target]||[]),d.name];if(!newClasses[grade].includes(target))newClasses[grade].push(target);
+      moves.set(key,{className:target,grade,year:grade+("6789".includes(grade[0])?" do Ensino Fundamental":" do Ensino Médio")});if(target===d.className)retained++;else promoted++;
+    }
+    const removed=loans.filter(l=>moves.get(studentKey(l.className,l.name))===null);
+    // Legacy cancellations without class or ID must not be removed ambiguously.
+    if(libraryCancellations.some(c=>!c.loanId&&removed.some(l=>l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)&&loans.some(l=>!removed.includes(l)&&l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)))return "Há registros antigos ambíguos na biblioteca. Revise antes de encerrar.";
+    setLibraryCancellations(old=>old.filter(c=>!removed.some(l=>c.loanId?c.loanId===loanKey(l):l.name===c.name&&l.book===c.book&&l.loanDate===c.loanDate)));
+    setLoans(old=>old.flatMap(l=>{const m=moves.get(studentKey(l.className,l.name));return m===null?[]:[m?{...l,...m}:l];}));
+    setStudents(newStudents);setClasses(newClasses);setYearHistory(old=>[...old,{year,at:new Date().toISOString(),by:username.trim(),promoted,retained,graduated}]);setSchoolYear(year+1);return null;
+  }
   function createBookings(items:Booking[]) {
     if((selectedRole!=="teacher"&&selectedRole!=="admin"&&selectedRole!=="librarian")||items.some(item=>!item.teacher.trim()||!spaces.some(x=>x.name===item.space)||!permitted(settings,item.date,item.time)||slotPassed(item.date,item.time)||bookings.some(b=>blocksSlot(b)&&b.date===item.date&&b.time===item.time&&(b.space===item.space||sameTeacher(b.teacher,item.teacher)))))return false;
     setBookings(old=>[...old,...items.map(b=>({...b,createdBy:actor(),actions:[{actor:actor(),status:b.status,at:new Date().toISOString()}]}))]);if(selectedRole==="admin"||selectedRole==="librarian"){setNotices(old=>[...items.map(b=>({id:crypto.randomUUID(),teacher:b.teacher,text:"Reserva confirmada por "+username.trim()+" ("+actor().title+") · "+b.space+" · "+displayDate(b.date)+" · "+b.time,read:false})),...old]);setFeedback("Reserva confirmada.");}else setFeedback("Solicitação enviada. Aguarde a análise da direção.");return true;
@@ -509,7 +543,7 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
-            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
+            <ActiveRoleContent role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
             <footer className={styles.dashboardFooter}>Kaavora · Escola Estadual Felício Pereira de Araújo</footer>
           </div>
         </section>
