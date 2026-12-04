@@ -42,12 +42,12 @@ test('login exige campos e não permite escolher o cargo',async({page})=>{
 });
 test('credenciais inválidas não abrem painel',async({page})=>{
  await mockAuth(page,{reject:true});await page.goto(base);await login(page);
- await expect(page.getByRole('alert')).toContainText('Não foi possível entrar');
+ await expect(page.locator('p[role="alert"]')).toContainText('Não foi possível entrar');
  await expect(page.getByRole('button',{name:'Sair',exact:true})).toHaveCount(0);
 });
 test('conta inativa não abre painel',async({page})=>{
  await mockAuth(page,{profile:{active:false}});await page.goto(base);await login(page);
- await expect(page.getByRole('alert')).toContainText('Não foi possível entrar');
+ await expect(page.locator('p[role="alert"]')).toContainText('Não foi possível entrar');
 });
 test('primeiro acesso exige troca de senha',async({page})=>{
  await mockAuth(page,{profile:{must_change_password:true}});await page.goto(base);await login(page);
@@ -55,10 +55,10 @@ test('primeiro acesso exige troca de senha',async({page})=>{
  await page.getByLabel('Nova senha',{exact:true}).fill('Fixture-Nova-123456!');
  await page.getByLabel('Confirme a senha').fill('Diferente-123456!');
  await page.getByRole('button',{name:'Alterar senha',exact:true}).click();
- await expect(page.getByRole('alert')).toContainText('confirme corretamente');
+ await expect(page.locator('p[role="alert"]')).toContainText('confirme corretamente');
  await page.getByLabel('Confirme a senha').fill('Fixture-Nova-123456!');
  await page.getByRole('button',{name:'Alterar senha',exact:true}).click();
- await expect(page.getByRole('alert')).toContainText('Senha alterada');
+ await expect(page.locator('p[role="alert"]')).toContainText('Senha alterada');
 });
 test('professor não recebe menu administrativo e pode sair',async({page})=>{
  const mock=await mockAuth(page);await page.goto(base);await login(page);
