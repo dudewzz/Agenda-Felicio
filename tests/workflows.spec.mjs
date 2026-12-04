@@ -74,3 +74,20 @@ test('encerramento exige revisão e bloqueia formando com empréstimo',async({pa
  await page.getByLabel(/Digite o ano 2026/).fill('2026');await expect(close).toBeDisabled();
  await expect(page.locator('p[role="alert"]')).toContainText('empréstimos pendentes');
 });
+
+test('agenda atualiza disponibilidade após reserva registrada em outra sessão',async({page})=>{
+ const mock=await mockAuth(page,{profile:{role:'teacher'}});
+ await page.goto(base);await login(page);
+ await expect(page.getByRole('button',{name:'Sair',exact:true})).toBeVisible();
+ await nav(page,'Nova reserva').click();
+ await page.getByLabel('Espaço escolar').selectOption('Sala de informática');
+ await page.getByLabel('Data',{exact:true}).fill('2026-12-07');
+ const slot=page.getByRole('checkbox',{name:/07:00–07:50/});
+ await expect(slot).toBeEnabled();
+ mock.reservations.push({id:'external-booking',space_id:'room',teacher_id:'other-teacher',day:'2026-12-07',slot_id:1,purpose:'Reserva externa CI',status:'pending'});
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(slot).toBeDisabled();
+ mock.reservations.length=0;
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(slot).toBeEnabled();
+});
