@@ -1,0 +1,58 @@
+name: Backup do banco da Agenda
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agenda-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.AGENDA_BACKUP_DATABASE_URL }}
+      BACKUP_RECIPIENT: ${{ vars.AGENDA_BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Verificar configuração
+        run: |
+          if [[ -z "$DATABASE_URL" || "$BACKUP_RECIPIENT" != age1* ]]; then
+            echo "::error::Configure AGENDA_BACKUP_DATABASE_URL e AGENDA_BACKUP_AGE_RECIPIENT no GitHub."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Instalar age
+        run: sudo apt-get update -qq && sudo apt-get install -y age
+
+      - name: Exportar e criptografar
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dump_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$dump_dir"' EXIT
+          supabase db dump --db-url "$DATABASE_URL" --role-only --file "$dump_dir/roles.sql"
+          supabase db dump --db-url "$DATABASE_URL" --file "$dump_dir/schema.sql"
+          supabase db dump --db-url "$DATABASE_URL" --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes --file "$dump_dir/data.sql"
+          for file in roles.sql schema.sql data.sql; do
+            test -s "$dump_dir/$file"
+          done
+          tar -C "$dump_dir" -czf - roles.sql schema.sql data.sql |
+            age --recipient "$BACKUP_RECIPIENT" --output "$RUNNER_TEMP/agenda-backup.tar.gz.age"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agenda-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agenda-backup.tar.gz.age
+          if-no-files-found: error
+          retention-days: 14
