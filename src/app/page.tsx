@@ -601,13 +601,13 @@ export default function Home() {
         </div>
         <div className={styles.profileChooser}>
           <span className={styles.profileLabel}>PERFIS DE ACESSO</span>
-          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("admin"); setActiveMenu("Visão geral"); }}>
+          <div className={styles.profileOption} style={{cursor:"default"}}>
             <span className={styles.profileIcon}><Icon name="settings" size={21} /></span><span><strong>Administrador</strong><small>Direção escolar</small></span>
           </div>
-          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("librarian"); setActiveMenu("Visão geral"); }}>
+          <div className={styles.profileOption} style={{cursor:"default"}}>
             <span className={styles.profileIcon}><Icon name="book" size={21} /></span><span><strong>Bibliotecário</strong><small>Gestão da biblioteca</small></span>
           </div>
-          <div className={styles.profileOption} style={{cursor:"default"}}> { setSelectedRole("teacher"); setActiveMenu("Visão geral"); }}>
+          <div className={styles.profileOption} style={{cursor:"default"}}>
             <span className={styles.profileIcon}><Icon name="notebook" size={21} /></span><span><strong>Professor</strong><small>Agendamento de espaços</small></span>
           </div>
         </div>
