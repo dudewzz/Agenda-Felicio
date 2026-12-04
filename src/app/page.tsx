@@ -787,8 +787,21 @@ export default function Home() {
   async function changeInitialPassword(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy||!token)return;
     if(newPassword.length<12||newPassword.length>72||newPassword!==confirmPassword){setAuthError("Use uma senha de 12 a 72 caracteres e confirme corretamente.");return;}
+    if(new TextEncoder().encode(newPassword).length>72){setAuthError("A senha deve ter no máximo 72 bytes.");return;}
     setBusy(true);setAuthError("");
     try{
+      // Pwned Passwords range API: never send the password or the full hash.
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1",new TextEncoder().encode(newPassword)))).map(n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
+      let compromised:boolean;
+      try{
+        const response=await fetch("https://api.pwnedpasswords.com/range/"+hash.slice(0,5),{headers:{"Add-Padding":"true"},cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw new Error("Consulta indisponível");
+        const entries=(await response.text()).trim().split(/\r?\n/);
+        if(!entries.length||entries.some(line=>!/^([A-F0-9]{35}):\d+$/.test(line)))throw new Error("Resposta inválida");
+        compromised=entries.some(line=>{const [suffix,count]=line.split(":");return suffix===hash.slice(5)&&Number(count)>0;});
+      }catch{setAuthError("Não foi possível verificar vazamentos de senha. Tente novamente.");return;}
+      if(compromised){setAuthError("Esta senha apareceu em vazamentos conhecidos. Escolha outra senha.");return;}
+      if(activeSession.current!==token)return;
       await authRequest("/auth/v1/user","PUT",token,{password:newPassword});
       const profile=await readProfile(token);
       if(profile.must_change_password)throw new Error("Troca não confirmada");
