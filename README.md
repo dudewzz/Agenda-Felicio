@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Agenda Felício | Kaavora
 
-## Getting Started
+Sistema escolar para organização de reservas de espaços e acompanhamento de empréstimos da biblioteca. Kaavora é a marca desenvolvedora.
 
-First, run the development server:
+## Desenvolvimento local
+
+Projeto Next.js 16, React e TypeScript. Use Node.js compatível com a versão do Next.js indicada em package.json.
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000. Antes de propor alterações, execute:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Consulte AGENTS.md antes de modificar código. A implantação utiliza Vercel e a infraestrutura de dados e autenticação utiliza Supabase. Não copie credenciais de produção para ambientes locais, nem versione segredos. Configure apenas credenciais de um ambiente de teste autorizado.
 
-## Learn More
+## Escopo funcional e critérios de aceitação
 
-To learn more about Next.js, take a look at the following resources:
+Os itens abaixo descrevem o comportamento esperado, não uma certificação de que todos os fluxos já passaram por homologação.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Direção e vice-direção: contas individuais, permissões verificadas no servidor e operações administrativas conforme autorização.
+- Professores: consulta de disponibilidade, reservas de períodos consecutivos, edição e cancelamento autorizados, prevenção de conflitos.
+- Biblioteca: cadastro mínimo de alunos, empréstimos, devoluções e histórico de avisos de atraso.
+- Ano letivo: revisão dos alunos antes da progressão, tratamento de reprovados e formandos, prevenção de execução duplicada.
+- Sincronização: alterações autorizadas devem aparecer em sessões independentes sem sobrescrita por respostas antigas.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Segurança e homologação
 
-## Deploy on Vercel
+Antes do uso definitivo, registrar evidências dos seguintes testes:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Rejeição de senhas comprometidas no servidor, inclusive fora da interface. A proteção nativa do Supabase não deve ser considerada ativa sem confirmação.
+- Limitação de tentativas de autenticação e recuperação sem bloqueio indevido de contas.
+- Matriz de permissões dos quatro perfis, incluindo chamadas diretas à API e políticas do banco.
+- MFA da direção com adesão e recuperação testadas antes de qualquer exigência obrigatória.
+- Reservas concorrentes, sincronização entre sessões, empréstimos e encerramento de ano letivo.
+- Backup e restauração em ambiente isolado, com verificação de integridade.
+- Carga progressiva autenticada até 1500 usuários exclusivamente em ambiente autorizado, com limites e critérios de interrupção. Requisições HTTP isoladas não equivalem a usuários autenticados simultâneos.
+- Revisão dos botões, mensagens de erro e fluxos de cada perfil.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Não utilizar dados reais de alunos ou funcionários nos testes. Não executar carga contra produção. Não realizar operações destrutivas ou contratar serviços pagos sem aprovação.
+
+## Publicação e evidências
+
+Alterações devem passar por branch, pull request e CI aprovada antes da publicação em produção. Registrar commit, execução da CI, implantação e resultados dos testes; distinguir aprovação automatizada de homologação funcional.
+
+Referências de 05/12/2026:
+
+- [CI do commit c27b77fa](https://github.com/dudewzz/Agenda-Felicio/actions/runs/47444842397): concluída com sucesso.
+- [Implantação original e4ab538c](https://vercel.com/du-d853/agenda-felicio/ArfqEeK7DAPs6ZTGy54zAgjL5FpT): READY.
+- [Implantação c27b77fa](https://vercel.com/du-d853/agenda-felicio/GoTbeWNCGfA98VbBQHnMf5jeEbM3): READY.
+
+Essas evidências não substituem a homologação final.
