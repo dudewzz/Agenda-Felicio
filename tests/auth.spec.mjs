@@ -80,7 +80,7 @@ test('direção navega e volta ao login no celular', async ({page}) => {
     await page.setViewportSize({width,height:720});
     await menu.click();
     await navigation.getByRole('button',{name:'Usuários',exact:true}).click();
-    await expect(page.getByRole('heading',{name:'Usuários',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Usuários',exact:true,level:1})).toBeVisible();
     await expect(menu).toHaveAttribute('aria-expanded','false');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
