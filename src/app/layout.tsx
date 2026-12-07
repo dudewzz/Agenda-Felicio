@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   icons: { icon: '/agenda-felicio.svg' },
   title: "Agenda Felício | Gestão Escolar",
   description:
-    "Plataforma escolar para organização dos espaços e gestão da biblioteca da Escola Estadual Felício Pereira de Araújo.",
+    "Plataforma escolar para organização dos espaços e gestão da biblioteca.",
 };
 
 export default function RootLayout({
