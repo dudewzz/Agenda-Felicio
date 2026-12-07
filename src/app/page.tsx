@@ -1098,7 +1098,18 @@ export default function Home() {
             <div className={styles.breadcrumb}>Agenda Felício <Icon name="chevron" size={14} /> <strong>{currentRole.shortName}</strong></div>
             <div className={styles.topbarRight}>
               {<button type="button" className={styles.secondaryAction} aria-expanded={showNotices} onClick={()=>{setShowNotices(v=>!v);void loadNotices(token,profileId).catch(()=>setFeedback("Não foi possível carregar as notificações."));}}><Icon name="bell" size={17}/> Notificações{unread>0?" ("+unread+")":""}</button>}
-              <div className={styles.avatar}>{username.trim().charAt(0).toUpperCase()}</div>
+              <details className={styles.accountMenu}>
+                <summary className={styles.avatar} aria-label="Opções da conta">
+                  {username.trim().charAt(0).toUpperCase()}
+                </summary>
+                <div className={styles.accountPanel}>
+                  <strong>{username}</strong>
+                  <span>{selectedRole === "admin" ? directionTitle : currentRole.name}</span>
+                  <button type="button" className={styles.secondaryAction} onClick={() => void logout()}>
+                    Sair da conta
+                  </button>
+                </div>
+              </details>
             </div>
           </header>
 
