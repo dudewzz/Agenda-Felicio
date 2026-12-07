@@ -1221,7 +1221,7 @@ export default function Home() {
               </>}
             </section>}
             <ActiveRoleContent saveSchoolSettings={saveSchoolSettings} structureWrite={structureWrite} libraryWrite={libraryWrite} classIds={classIds.current} studentIds={studentIds.current} authToken={token} directorAccess={directionTitle==="Diretor"} role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
-            <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</footer>
+            <footer className={styles.dashboardFooter}>Agenda Felício · Desenvolvido por Kaavora</footer>
           </div>
         </section>
       </main>
@@ -1252,7 +1252,6 @@ export default function Home() {
             <span className={styles.profileIcon}><Icon name="notebook" size={21} /></span><span><strong>Professor</strong><small>Agendamento de espaços</small></span>
           </div>
         </div>
-        <div className={styles.loginBrandFooter}>Escola Estadual Felício Pereira de Araújo</div>
       </section>
 
       <section className={styles.loginFormPanel}>
