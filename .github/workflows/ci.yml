@@ -34,6 +34,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2 @electric-sql/pglite@0.6.1
       - run: node database/tests/staff-account-management.mjs
+      - run: node database/tests/direction-totp.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install playwright test
       - name: Carga isolada de 1500 acessos
