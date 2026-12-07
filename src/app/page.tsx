@@ -126,6 +126,12 @@ const initialBookings:Booking[]=demoBookings.map((item,index)=>({...item,id:"dem
 const schoolSlots=["07:00–07:50","07:50–08:40","08:40–09:30","09:50–10:40","10:40–11:30","11:30–12:15","13:00–13:50","13:50–14:40","14:40–15:30","15:50–16:40","16:40–17:30"];
 const blocksSlot=(b:Booking)=>b.status==="Pendente"||b.status==="Confirmada"||b.status==="Utilizada"||b.status==="Não utilizada";
 const todayKey=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+const noticeDateFormat = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
 const currentSchoolTime=()=>new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
 const slotPassed=(date:string,time:string)=>date<todayKey()||(date===todayKey()&&time.slice(0,5)<=currentSchoolTime());
 const displayDate=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("pt-BR");
@@ -619,7 +625,7 @@ export default function Home() {
   const [schoolYear,setSchoolYear]=useState(2026),[yearHistory,setYearHistory]=useState<YearClosure[]>([]);
   const [loans,setLoans]=useState(initialLoans);
   const [users,setUsers]=useState(initialStaff),[classes,setClasses]=useState(initialClasses),[students,setStudents]=useState(initialStudents),[spaces,setSpaces]=useState(initialSpaces);
-  type Notice={id:string;teacher:string;text:string;read:boolean};
+  type Notice={id:string;text:string;read:boolean;createdAt:string};
   const [notices,setNotices]=useState<Notice[]>([]);
   const [libraryCancellations,setLibraryCancellations]=useState<LibraryCancellation[]>([]);
   function cancelLibraryLoan(item:LibraryCancellation){if(selectedRole!=="librarian")return;setLibraryCancellations(old=>old.some(c=>item.loanId?c.loanId===item.loanId:c.name===item.name&&c.book===item.book&&c.loanDate===item.loanDate)?old:[item,...old]);setFeedback("Registro de empréstimo cancelado.");}
@@ -783,8 +789,8 @@ export default function Home() {
   const noticeLoadVersion=useRef(0);
   async function loadNotices(access:string,id:string){
     const version=++noticeLoadVersion.current;
-    const rows:{id:string;message:string;read_at:string|null}[]=await authRequest("/rest/v1/notifications?select=id,message,read_at&recipient_id=eq."+encodeURIComponent(id)+"&order=created_at.desc&limit=100","GET",access);
-    if(activeSession.current===access&&version===noticeLoadVersion.current)setNotices(rows.map(row=>({id:row.id,teacher:"",text:row.message,read:row.read_at!==null})));
+    const rows:{id:string;message:string;read_at:string|null;created_at:string}[]=await authRequest("/rest/v1/notifications?select=id,message,read_at,created_at&recipient_id=eq."+encodeURIComponent(id)+"&order=created_at.desc&limit=100","GET",access);
+    if(activeSession.current===access&&version===noticeLoadVersion.current)setNotices(rows.map(row=>({id:row.id,text:row.message,read:row.read_at!==null,createdAt:row.created_at})));
   }
   async function markNoticesRead(){
     if(!token||!unread)return;
@@ -1189,7 +1195,7 @@ export default function Home() {
           <div className={styles.dashboardContent}>
             {scheduleError&&<div role="alert" className={styles.infoStrip}>{scheduleError}</div>}
             {feedback&&<div role="status" className={styles.infoStrip}><Icon name="check" size={18}/><span>{feedback}</span><button type="button" className={styles.tableAction} onClick={()=>setFeedback("")}>Fechar</button></div>}
-            {showNotices&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações</strong><button className={styles.tableAction} type="button" onClick={()=>void markNoticesRead()}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span>{n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
+            {showNotices&&<section className={styles.panel}><div className={styles.tableHeading}><strong>Notificações</strong><button className={styles.tableAction} type="button" onClick={()=>void markNoticesRead()}>Marcar como lidas</button></div>{myNotices.length===0?<p>Nenhuma notificação.</p>:myNotices.map(n=><div className={styles.infoStrip} key={n.id}><span><time dateTime={n.createdAt}>{noticeDateFormat.format(new Date(n.createdAt))}</time> · {n.read?"Lida":"Nova"} · {n.text}</span></div>)}</section>}
             <div className={styles.dashboardHeading}>
               <div><span className={styles.eyebrow}>{currentRole.eyebrow}</span><h1>{activeMenu === "Visão geral" ? `Olá, ${username.trim()}` : activeMenu}</h1></div>
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
