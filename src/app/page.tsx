@@ -6,6 +6,7 @@ import Image from "next/image";
 import styles from "./page.module.css";
 
 type AuthSession = {access_token:string;refresh_token:string;expires_in:number};
+type SavedSession = {access:string;refresh:string;expiresAt:number};
 type VerifiedFactors = {id:string;status:string;factor_type:string;friendly_name?:string};
 function sessionHasMfa(access:string){
   try{
@@ -600,6 +601,8 @@ export default function Home() {
   const [mfaEnrollment,setMfaEnrollment]=useState<{id:string;qr:string;secret:string}|null>(null);
   const [mfaFactorId,setMfaFactorId]=useState("");
   const [mfaCode,setMfaCode]=useState("");
+  const [rememberDevice,setRememberDevice]=useState(false);
+  const rememberedSession=useRef(false);
   const [mfaError,setMfaError]=useState("");
 
   const [activeMenu, setActiveMenu] = useState("Visão geral");
@@ -837,14 +840,38 @@ export default function Home() {
   const sessionKey="agenda-felicio:session";
   const menuKey="agenda-felicio:menu";
 
-  function saveSession(session:AuthSession){
+  function saveSession(session:AuthSession,remember=false):SavedSession{
     const saved={access:session.access_token,refresh:session.refresh_token,expiresAt:Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000};
+    if(remember){
+      try{
+        if(!localStorage.getItem(sessionKey))localStorage.setItem(sessionKey,JSON.stringify(saved));
+        else throw new Error("Já existe uma sessão neste navegador.");
+        sessionStorage.removeItem(sessionKey);
+        rememberedSession.current=true;
+        return saved;
+      }catch{
+        setFeedback("Não foi possível manter a sessão neste dispositivo.");
+      }
+    }
     sessionStorage.setItem(sessionKey,JSON.stringify(saved));
+    rememberedSession.current=false;
     return saved;
   }
 
-  async function refreshSession(refresh:string){
-    return authRequest("/auth/v1/token?grant_type=refresh_token","POST","",{refresh_token:refresh});
+  async function refreshSavedSession(storage:Storage):Promise<SavedSession>{
+    const refresh=async()=>{
+      const stored=storage.getItem(sessionKey);
+      if(!stored)throw Object.assign(new Error("Sessão encerrada"),{status:401});
+      const saved=JSON.parse(stored) as SavedSession;
+      if(Date.now()+60000<saved.expiresAt)return saved;
+      const session:AuthSession=await authRequest("/auth/v1/token?grant_type=refresh_token","POST","",{refresh_token:saved.refresh});
+      if(storage.getItem(sessionKey)!==stored)throw Object.assign(new Error("Sessão alterada"),{status:401});
+      if(sessionHasMfa(saved.access)&&!sessionHasMfa(session.access_token))throw Object.assign(new Error("Segundo fator necessário"),{status:403});
+      const next={access:session.access_token,refresh:session.refresh_token,expiresAt:Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000};
+      storage.setItem(sessionKey,JSON.stringify(next));
+      return next;
+    };
+    return storage!==sessionStorage&&navigator.locks?navigator.locks.request(sessionKey,refresh):refresh();
   }
 
   async function authRequest(path:string,method:string,access:string="",body?:object){
@@ -911,23 +938,39 @@ export default function Home() {
     restoreStarted.current=true;
     async function restore(){
       try{
-        const stored=sessionStorage.getItem(sessionKey);
-        if(!stored)return;
-        let saved=JSON.parse(stored) as {access:string;refresh:string;expiresAt:number};
-        if(Date.now()+60000>=saved.expiresAt)saved=saveSession(await refreshSession(saved.refresh));
+        let storage:Storage=sessionStorage;
+        if(!storage.getItem(sessionKey)){
+          try{if(localStorage.getItem(sessionKey))storage=localStorage;}catch{/* persistent storage unavailable */}
+        }
+        if(!storage.getItem(sessionKey))return;
+        rememberedSession.current=storage!==sessionStorage;
+        const saved=await refreshSavedSession(storage);
         const profile=await readProfile(saved.access);
         await openSession(saved,profile,sessionStorage.getItem(menuKey)||"Visão geral");
       }catch(error){
         const status=(error as {status?:number}).status;
         if(error instanceof SyntaxError||status===400||status===401||status===403){
+          if(rememberedSession.current)localStorage.removeItem(sessionKey);
           sessionStorage.removeItem(sessionKey);
           sessionStorage.removeItem(menuKey);
+          rememberedSession.current=false;
         }else setRestoreError(true);
       }finally{
         setRestoringSession(false);
       }
     }
     void restore();
+  },[]);
+
+  useEffect(()=>{
+    function onStorage(event:StorageEvent){
+      if(rememberedSession.current&&event.storageArea===localStorage&&(event.key===sessionKey||event.key===null)&&event.newValue===null){
+        activeSession.current="";
+        window.location.reload();
+      }
+    }
+    window.addEventListener("storage",onStorage);
+    return()=>window.removeEventListener("storage",onStorage);
   },[]);
 
   useEffect(()=>{
@@ -953,7 +996,7 @@ export default function Home() {
     setBusy(true);
     try{await authRequest("/auth/v1/factors/"+encodeURIComponent(mfaEnrollment.id),"DELETE",token);}
     catch{setFeedback("A configuração não foi concluída. Confira o status antes de tentar novamente.");}
-    finally{setMfaEnrollment(null);setMfaCode("");setMfaError("");setBusy(false);}
+    finally{setMfaEnrollment(null);setRememberDevice(false);setMfaCode("");setMfaError("");setBusy(false);}
   }
 
   async function verifyMfa(event:FormEvent<HTMLFormElement>){
@@ -969,14 +1012,15 @@ export default function Home() {
       const session:AuthSession=await authRequest(path+"/verify","POST",token,{challenge_id:challenge.id,code:mfaCode});
       if(!sessionHasMfa(session.access_token)||!session.refresh_token)throw new Error("Sessão não confirmada");
       upgraded=true;
-      const saved=saveSession(session);
-      const profile=await readProfile(saved.access);
+      const profile=await readProfile(session.access_token);
       if(!profile.factors.some(f=>f.id===factor))throw new Error("Fator não confirmado");
+      const saved=saveSession(session,rememberDevice&&!profile.must_change_password);
+      setRememberDevice(false);
       const nextMenu=mfaLogin?.menu??activeMenu;
       const recordAccess=mfaLogin?.recordAccess??false;
       setMfaEnrollment(null);
       await openSession(saved,profile,nextMenu,recordAccess);
-      if(!mfaLogin)setFeedback("Verificação em duas etapas ativada. Nos próximos acessos, abra o aplicativo autenticador.");
+      if(!mfaLogin)setFeedback("Verificação em duas etapas ativada.");
     }catch(error){
       if(upgraded){
         await logout();
@@ -1011,10 +1055,20 @@ export default function Home() {
     }catch{setAuthError("Não foi possível confirmar a troca. Saia e entre novamente ou procure a administração.");}finally{setNewPassword("");setConfirmPassword("");setBusy(false);}
   }
   async function logout(){
+    let access=activeSession.current||token;
+    if(rememberedSession.current){
+      try{
+        const stored=localStorage.getItem(sessionKey);
+        localStorage.removeItem(sessionKey);
+        if(stored)access=(JSON.parse(stored) as SavedSession).access||access;
+      }catch{/* use the active access token */}
+    }
+    rememberedSession.current=false;
+    setRememberDevice(false);
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(menuKey);
     setMobileNavOpen(false);
-    const access=activeSession.current||token;activeSession.current="";setMfaFactors([]);setMfaLogin(null);setMfaEnrollment(null);setMfaFactorId("");setMfaCode("");setMfaError("");setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
+    activeSession.current="";setMfaFactors([]);setMfaLogin(null);setMfaEnrollment(null);setMfaFactorId("");setMfaCode("");setMfaError("");setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
     if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
   }
   useEffect(()=>{
@@ -1026,13 +1080,9 @@ export default function Home() {
       try{
         if(Date.now()+60000>=expires){
           if(reservationWrite.current||libraryBusy.current||structureBusy.current||savingSettings.current||closingYear.current)return;
-          const stored=sessionStorage.getItem(sessionKey);
-          if(!stored)throw Object.assign(new Error("Sessão encerrada"),{status:401});
-          const saved=JSON.parse(stored) as {refresh:string};
-          const session=await refreshSession(saved.refresh);
+          const next=await refreshSavedSession(rememberedSession.current?localStorage:sessionStorage);
           if(stopped||activeSession.current!==token)return;
-          if(isDemoLoggedIn&&mfaFactors.length&&!sessionHasMfa(session.access_token))throw Object.assign(new Error("Segundo fator necessário"),{status:403});
-          const next=saveSession(session);
+          if(isDemoLoggedIn&&mfaFactors.length&&!sessionHasMfa(next.access))throw Object.assign(new Error("Segundo fator necessário"),{status:403});
           activeSession.current=next.access;
           setToken(next.access);
           setExpires(next.expiresAt);
@@ -1154,6 +1204,10 @@ export default function Home() {
                   <p><code style={{overflowWrap:"anywhere"}}>{mfaEnrollment.secret}</code></p>
                   <form className={styles.inlineEditor} onSubmit={verifyMfa}>
                     <label>Código de 6 dígitos<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/></label>
+                    <label className={styles.checkSetting}>
+                      <input type="checkbox" checked={rememberDevice} disabled={busy} onChange={event=>setRememberDevice(event.target.checked)}/>
+                      Manter sessão neste dispositivo
+                    </label>
                     <div className={styles.editorActions}><button className={styles.primaryAction} type="submit" disabled={busy||mfaCode.length!==6}>Confirmar ativação</button><button type="button" className={styles.secondaryAction} disabled={busy} onClick={()=>void cancelMfaEnrollment()}>Cancelar</button></div>
                   </form>
                 </>}
@@ -1205,6 +1259,11 @@ export default function Home() {
           {mfaLogin?<form className={styles.loginForm} onSubmit={verifyMfa}>
             {mfaFactors.length>1&&<label>Autenticador<select value={mfaFactorId} onChange={e=>setMfaFactorId(e.target.value)}>{mfaFactors.map((factor,index)=><option key={factor.id} value={factor.id}>{factor.friendly_name||"Autenticador "+(index+1)}</option>)}</select></label>}
             <label htmlFor="mfa-login-code">Código de 6 dígitos</label><input id="mfa-login-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/>
+            <label className={styles.checkSetting}>
+              <input type="checkbox" checked={rememberDevice} disabled={busy} onChange={event=>setRememberDevice(event.target.checked)}/>
+              Manter sessão neste dispositivo
+            </label>
+            <p>Use esta opção somente em um dispositivo pessoal.</p>
             {mfaError&&<p role="alert" className={styles.infoStrip}>{mfaError}</p>}
             <button className={styles.loginSubmit} type="submit" disabled={busy||mfaCode.length!==6}>{busy?"Conferindo…":"Verificar código"}</button>
             <button type="button" onClick={()=>void logout()} disabled={busy}>Voltar ao login</button>
