@@ -1656,6 +1656,7 @@
 .inlineEditor label,.settingsForm label,.bookingForm label,.formTwoColumns label,.loginForm label { font-size: 13px; font-weight: 600; line-height: 1.4; color: #333; }
 .inlineEditor label,.formTwoColumns label { display: grid; gap: 7px; min-width: 0; }
 .inlineEditor input:not([type=checkbox]):not([type=radio]),.inlineEditor select,.settingsForm input:not([type=checkbox]):not([type=radio]),.settingsForm select,.bookingForm input:not([type=checkbox]):not([type=radio]),.bookingForm select,.bookingForm textarea,.inlineSelect,.loginForm input { width: 100%; min-width: 0; min-height: 42px; font-size: 14px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; padding: 10px 12px; }
+.loginForm input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; padding: 0; accent-color: #b91c24; }
 .inlineEditor input:focus,.inlineEditor select:focus,.settingsForm input:focus,.settingsForm select:focus,.bookingForm input:focus,.bookingForm select:focus,.bookingForm textarea:focus,.inlineSelect:focus,.loginForm input:focus { outline: 2px solid #b91c24; outline-offset: 1px; box-shadow: none; }
 .inlineEditor p,.inlineEditor small,.settingsForm p,.settingsForm small,.slotPicker > small { font-size: 12px; color: #5e5e5e; }
 .searchBox { min-width: min(100%, 220px); border-radius: 8px; border-color: #d4d4d8; }

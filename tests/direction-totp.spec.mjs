@@ -10,15 +10,21 @@ function session(aal) {
 }
 async function rig(page, enrolled){
   let verified=enrolled;
-  const state={calls:0};
+  const state={calls:0,refreshes:0};
   await page.route('**/*',route=>new URL(route.request().url()).origin===app?route.continue():route.abort());
   await mockAuth(page,{profile:{role:'director'}});
   await page.route(api+'/auth/v1/**',async route=>{
     const request=route.request();
-    const {pathname}=new URL(request.url());
+    const {pathname,searchParams}=new URL(request.url());
     if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET, POST, DELETE','access-control-allow-headers':'*'}});
     const json=(data,status=200)=>route.fulfill({json:data,status,headers:{'access-control-allow-origin':'*'}});
-    if(pathname==='/auth/v1/token')return json(session('aal1'));
+    if(pathname==='/auth/v1/token'){
+      if(searchParams.get('grant_type')==='refresh_token'){
+        state.refreshes++;
+        return json(session('aal2'));
+      }
+      return json(session('aal1'));
+    }
     if(pathname==='/auth/v1/user')return json({id:'00000000-0000-4000-8000-000000000001',factors:verified?[factor]:[]});
     if(pathname==='/auth/v1/factors')return json({id:factor.id,totp:{qr_code:'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"></svg>',secret:'FICTICIOSOMENTENOTESTE'}});
     if(pathname.endsWith('/challenge'))return json({id:'challenge'});
@@ -68,4 +74,36 @@ test('conta ainda não cadastrada mantém acesso e só ativa proteção após co
   await page.getByRole('button',{name:'Confirmar ativação'}).click();
   await expect(page.getByText('Ativada nesta conta.')).toBeVisible();
   await expect(page.getByText('FICTICIOSOMENTENOTESTE')).toHaveCount(0);
+});
+
+test('sessão lembrada sobrevive ao fechamento e pede código após sair',async({page,context})=>{
+  await rig(page,true);
+  await page.goto(app);
+  await login(page);
+  await page.getByLabel('Manter sessão neste dispositivo').check();
+  await page.getByLabel('Código de 6 dígitos').fill('123456');
+  await page.getByRole('button',{name:'Verificar código'}).click();
+  await expect(loggedIn(page)).toBeVisible();
+  await page.evaluate(()=>{
+    const key='agenda-felicio:session';
+    const saved=JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key,JSON.stringify({...saved,expiresAt:0}));
+  });
+  await page.close();
+
+  const reopened=await context.newPage();
+  const state=await rig(reopened,true);
+  await reopened.goto(app);
+  await expect(loggedIn(reopened)).toBeVisible();
+  expect(state.refreshes).toBe(1);
+  expect(state.calls).toBe(0);
+
+  const otherTab=await context.newPage();
+  await rig(otherTab,true);
+  await otherTab.goto(app);
+  await expect(loggedIn(otherTab)).toBeVisible();
+  await loggedIn(reopened).click();
+  await expect(otherTab.getByRole('heading',{name:'Entrar',exact:true})).toBeVisible();
+  await login(reopened);
+  await expect(reopened.getByRole('heading',{name:'Verificação em duas etapas'})).toBeVisible();
 });
