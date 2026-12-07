@@ -66,3 +66,27 @@ for(const mode of ['leaked','unavailable']){
   await expect(page.getByRole('heading',{name:'Alterar senha inicial'})).toBeVisible();
  });
 }
+
+test('direção navega e volta ao login no celular', async ({page}) => {
+  await page.setViewportSize({width:320,height:720});
+  const mock = await mockAuth(page,{profile:{role:'director'}});
+  await page.goto(base);
+  await login(page);
+  const menu = page.getByRole('button',{name:'Menu',exact:true});
+  const navigation = page.getByRole('navigation',{name:'Navegação principal'});
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+
+  for (const width of [320,390,640]) {
+    await page.setViewportSize({width,height:720});
+    await menu.click();
+    await navigation.getByRole('button',{name:'Usuários',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Usuários',exact:true})).toBeVisible();
+    await expect(menu).toHaveAttribute('aria-expanded','false');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await page.getByLabel('Opções da conta').click();
+  await page.getByRole('button',{name:'Sair da conta',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Entrar',exact:true})).toBeVisible();
+  await expect.poll(mock.signedOut).toBe(true);
+});

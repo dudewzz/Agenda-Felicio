@@ -603,6 +603,8 @@ export default function Home() {
   const [mfaError,setMfaError]=useState("");
 
   const [activeMenu, setActiveMenu] = useState("Visão geral");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavButton = useRef<HTMLButtonElement>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token,setToken]=useState(""),[expires,setExpires]=useState(0),[changeRequired,setChangeRequired]=useState(false),[newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState(""),[authError,setAuthError]=useState(""),[busy,setBusy]=useState(false);
@@ -1011,6 +1013,7 @@ export default function Home() {
   async function logout(){
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(menuKey);
+    setMobileNavOpen(false);
     const access=activeSession.current||token;activeSession.current="";setMfaFactors([]);setMfaLogin(null);setMfaEnrollment(null);setMfaFactorId("");setMfaCode("");setMfaError("");setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
     if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
   }
@@ -1080,9 +1083,29 @@ export default function Home() {
             <span className={styles.brandText}><strong>Agenda Felício</strong></span>
           </div>
           <div className={styles.sidebarLabel}>ÁREA DE TRABALHO</div>
-          <nav className={styles.navigation} aria-label="Navegação principal">
+          <button
+            ref={mobileNavButton}
+            type="button"
+            className={`${styles.secondaryAction} ${styles.mobileNavToggle}`}
+            aria-controls="workspace-navigation"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen(open => !open)}
+          >
+            Menu <Icon name="chevron" size={16} />
+          </button>
+          <nav
+            id="workspace-navigation"
+            className={`${styles.navigation} ${mobileNavOpen ? styles.mobileNavOpen : ""}`}
+            aria-label="Navegação principal"
+          >
             {currentRole.menu.map((item) => (
-              <button key={item.label} className={`${styles.navItem} ${activeMenu === item.label ? styles.navActive : ""}`} aria-current={activeMenu === item.label ? "page" : undefined} onClick={() => setActiveMenu(item.label)}>
+              <button key={item.label} className={`${styles.navItem} ${activeMenu === item.label ? styles.navActive : ""}`} aria-current={activeMenu === item.label ? "page" : undefined} onClick={() => {
+                setActiveMenu(item.label);
+                if (mobileNavOpen) {
+                  setMobileNavOpen(false);
+                  mobileNavButton.current?.focus();
+                }
+              }}>
                 <Icon name={item.icon} size={18} /><span>{item.label}</span><Icon name="chevron" size={15} />
               </button>
             ))}

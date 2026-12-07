@@ -1035,7 +1035,11 @@
   }
 }
 
-@media (max-width: 560px) {
+.sidebar .mobileNavToggle {
+  display: none;
+}
+
+@media (max-width: 700px) {
   .workspace {
     display: block;
   }
@@ -1075,23 +1079,46 @@
     display: none;
   }
 
+  .sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sidebar .brandButton {
+    padding-bottom: 0;
+  }
+
+  .sidebarBottom {
+    display: none;
+  }
+
+  .sidebar .mobileNavToggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .mobileNavToggle[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+
   .navigation {
-    display: flex;
-    gap: 5px;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    display: none;
+    grid-column: 1 / -1;
+  }
+
+  .navigation.mobileNavOpen {
+    display: grid;
+    gap: 4px;
+    max-height: 55dvh;
+    overflow-y: auto;
   }
 
   .navItem {
-    width: auto;
-    flex: 0 0 auto;
-    gap: 6px;
-    padding: 9px 10px;
-    font-size: 10px;
-  }
-
-  .navItem > svg:last-child {
-    display: none;
+    min-height: 44px;
+    padding: 10px;
   }
 
   .dashboard {
@@ -1681,10 +1708,14 @@
 .loginBrandFooter { font-size: 12px; line-height: 1.5; }
 @media(max-width:700px) {
  .sidebar { overflow-y: visible; }
- .sidebarBottom { padding-top: 8px; }
  .topbar { height: auto; min-height: 58px; gap: 8px; padding: 10px 13px; }
  .dashboardContent { padding: 16px 13px 22px; }
  .dashboardHeading { padding: 20px 0; }
+ .dashboardGrid { grid-template-columns: minmax(0, 1fr); }
+ .dashboardHeading > div { min-width: 0; }
+ .breadcrumb { min-width: 0; flex-wrap: wrap; }
+ .topbarRight { flex-shrink: 0; }
+ .topbarRight > button { min-height: 44px; }
  .panel,.calendarPanel { padding: 15px; }
  .navItem { font-size: 12px; }
  .loginFormPanel { min-height: auto; padding: 32px 22px; }
