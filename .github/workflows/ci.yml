@@ -36,6 +36,7 @@ jobs:
       - run: node database/tests/staff-account-management.mjs
       - run: node --test database/tests/four-role-acceptance.mjs
       - run: node database/tests/school-year-acceptance.mjs
+      - run: node database/tests/direction-totp.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install playwright test
       - name: Carga isolada de 1500 acessos

@@ -2,7 +2,17 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { FormEvent } from "react";
+import Image from "next/image";
 import styles from "./page.module.css";
+
+type AuthSession = {access_token:string;refresh_token:string;expires_in:number};
+type VerifiedFactors = {id:string;status:string;factor_type:string;friendly_name?:string};
+function sessionHasMfa(access:string){
+  try{
+    const claims=JSON.parse(atob(access.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+    return claims.aal==="aal2";
+  }catch{return false;}
+}
 
 type RoleKey = "admin" | "librarian" | "teacher";
 
@@ -585,6 +595,12 @@ function ActiveRoleContent({ role, menu, setActiveMenu, ...reservation }: Reserv
 export default function Home() {
   const [selectedRole, setSelectedRole] = useState<RoleKey | null>(null);
   const [directionTitle,setDirectionTitle]=useState("Diretor");
+  const [mfaFactors,setMfaFactors]=useState<VerifiedFactors[]>([]);
+  const [mfaLogin,setMfaLogin]=useState<{menu:string;recordAccess:boolean}|null>(null);
+  const [mfaEnrollment,setMfaEnrollment]=useState<{id:string;qr:string;secret:string}|null>(null);
+  const [mfaFactorId,setMfaFactorId]=useState("");
+  const [mfaCode,setMfaCode]=useState("");
+  const [mfaError,setMfaError]=useState("");
 
   const [activeMenu, setActiveMenu] = useState("Visão geral");
   const [username, setUsername] = useState("");
@@ -819,7 +835,7 @@ export default function Home() {
   const sessionKey="agenda-felicio:session";
   const menuKey="agenda-felicio:menu";
 
-  function saveSession(session:{access_token:string;refresh_token:string;expires_in:number}){
+  function saveSession(session:AuthSession){
     const saved={access:session.access_token,refresh:session.refresh_token,expiresAt:Date.now()+Math.min(Number(session.expires_in)||0,3600)*1000};
     sessionStorage.setItem(sessionKey,JSON.stringify(saved));
     return saved;
@@ -838,7 +854,9 @@ export default function Home() {
     const user=await authRequest("/auth/v1/user","GET",access);
     const rows=await authRequest("/rest/v1/staff_profiles?select=id,name,role,active,must_change_password&id=eq."+encodeURIComponent(user.id),"GET",access);
     if(!Array.isArray(rows)||rows.length!==1||!rows[0].active||!["director","deputy","teacher","librarian"].includes(rows[0].role))throw Object.assign(new Error("Acesso negado"),{status:403});
-    return rows[0] as {id:string;name:string;role:string;active:boolean;must_change_password:boolean};
+    const factors=Array.isArray(user.factors)?(user.factors as VerifiedFactors[]).filter(f=>f.status==="verified"&&f.factor_type==="totp"&&typeof f.id==="string"):[];
+    const profile=rows[0] as {id:string;name:string;role:string;active:boolean;must_change_password:boolean};
+    return {...profile,factors};
   }
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();if(busy||!username.trim()||!password)return;
@@ -860,7 +878,15 @@ export default function Home() {
       setProfileId(profile.id);
       setToken(access);
       setExpires(saved.expiresAt);
-      if(profile.must_change_password){setChangeRequired(true);return;}
+      setMfaFactors(profile.factors);
+      if(profile.factors.length&&!sessionHasMfa(access)){
+        setMfaFactorId(profile.factors[0].id);
+        setMfaLogin({menu,recordAccess:true});
+        return;
+      }
+      setMfaLogin(null);
+      setChangeRequired(profile.must_change_password);
+      if(profile.must_change_password)return;
       const role:RoleKey=profile.role==="director"||profile.role==="deputy"?"admin":profile.role==="teacher"?"teacher":"librarian";
       setBookings([]);setSpaces([]);setUsers([]);
       setClasses({});setStudents({});setLoans([]);setLibraryCancellations([]);
@@ -906,6 +932,58 @@ export default function Home() {
     if(isDemoLoggedIn)sessionStorage.setItem(menuKey,activeMenu);
   },[isDemoLoggedIn,activeMenu]);
 
+  async function startMfa(){
+    if(busy||!token||selectedRole!=="admin"||mfaFactors.length)return;
+    setBusy(true);setMfaError("");setMfaCode("");
+    try{
+      const issued=await authRequest("/auth/v1/factors","POST",token,{factor_type:"totp",issuer:"Agenda Felício",friendly_name:"Agenda "+crypto.randomUUID().slice(0,8)});
+      if(typeof issued.id!=="string"||typeof issued.totp?.secret!=="string")throw new Error("Resposta inválida");
+      const raw=String(issued.totp.qr_code||"");
+      const svg=raw.replace(/^data:image\/svg\+xml;utf-8,/,"").trim().replace(/^<\?xml[^?]*\?>\s*/,"");
+      const qr=svg.startsWith("<svg")?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg):"";
+      setMfaEnrollment({id:issued.id,qr,secret:issued.totp.secret});
+    }catch{setMfaError("Não foi possível preparar o autenticador. Tente novamente.");}
+    finally{setBusy(false);}
+  }
+
+  async function cancelMfaEnrollment(){
+    if(busy||!mfaEnrollment)return;
+    setBusy(true);
+    try{await authRequest("/auth/v1/factors/"+encodeURIComponent(mfaEnrollment.id),"DELETE",token);}
+    catch{setFeedback("A configuração não foi concluída. Confira o status antes de tentar novamente.");}
+    finally{setMfaEnrollment(null);setMfaCode("");setMfaError("");setBusy(false);}
+  }
+
+  async function verifyMfa(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const factor=mfaLogin?mfaFactorId:mfaEnrollment?.id;
+    if(busy||!token||!factor||!/^\d{6}$/.test(mfaCode))return;
+    setBusy(true);setMfaError("");
+    let upgraded=false;
+    try{
+      const path="/auth/v1/factors/"+encodeURIComponent(factor);
+      const challenge=await authRequest(path+"/challenge","POST",token,{});
+      if(typeof challenge.id!=="string")throw new Error("Desafio inválido");
+      const session:AuthSession=await authRequest(path+"/verify","POST",token,{challenge_id:challenge.id,code:mfaCode});
+      if(!sessionHasMfa(session.access_token)||!session.refresh_token)throw new Error("Sessão não confirmada");
+      upgraded=true;
+      const saved=saveSession(session);
+      const profile=await readProfile(saved.access);
+      if(!profile.factors.some(f=>f.id===factor))throw new Error("Fator não confirmado");
+      const nextMenu=mfaLogin?.menu??activeMenu;
+      const recordAccess=mfaLogin?.recordAccess??false;
+      setMfaEnrollment(null);
+      await openSession(saved,profile,nextMenu,recordAccess);
+      if(!mfaLogin)setFeedback("Verificação em duas etapas ativada. Nos próximos acessos, abra o aplicativo autenticador.");
+    }catch(error){
+      if(upgraded){
+        await logout();
+        setAuthError("O código foi aceito, mas a sessão não abriu. Entre novamente para confirmar o acesso.");
+      }else if((error as {status?:number}).status===429)setMfaError("Muitas tentativas. Aguarde alguns minutos e tente novamente.");
+      else setMfaError("Não foi possível confirmar o código. Use o código atual do autenticador e tente novamente.");
+    }finally{setMfaCode("");setBusy(false);}
+  }
+
   async function changeInitialPassword(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy||!token)return;
     if(newPassword.length<12||newPassword.length>72||newPassword!==confirmPassword){setAuthError("Use uma senha de 12 a 72 caracteres e confirme corretamente.");return;}
@@ -933,7 +1011,7 @@ export default function Home() {
   async function logout(){
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(menuKey);
-    const access=token;activeSession.current="";setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
+    const access=activeSession.current||token;activeSession.current="";setMfaFactors([]);setMfaLogin(null);setMfaEnrollment(null);setMfaFactorId("");setMfaCode("");setMfaError("");setToken("");setExpires(0);setChangeRequired(false);setIsDemoLoggedIn(false);setShowNotices(false);setFeedback("");setSelectedRole(null);setUsername("");setPassword("");setNewPassword("");setConfirmPassword("");setAuthError("");
     if(access){try{await fetch(authUrl+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+access},cache:"no-store"});}catch{/* local session discarded */}}
   }
   useEffect(()=>{
@@ -950,6 +1028,7 @@ export default function Home() {
           const saved=JSON.parse(stored) as {refresh:string};
           const session=await refreshSession(saved.refresh);
           if(stopped||activeSession.current!==token)return;
+          if(isDemoLoggedIn&&mfaFactors.length&&!sessionHasMfa(session.access_token))throw Object.assign(new Error("Segundo fator necessário"),{status:403});
           const next=saveSession(session);
           activeSession.current=next.access;
           setToken(next.access);
@@ -958,6 +1037,7 @@ export default function Home() {
         }
         const profile=await readProfile(token);
         if(stopped||activeSession.current!==token)return;
+        if(isDemoLoggedIn&&profile.factors.length&&!sessionHasMfa(token))throw Object.assign(new Error("Segundo fator necessário"),{status:403});
         if(isDemoLoggedIn&&(profile.must_change_password||(profile.role==="director"||profile.role==="deputy"?"admin":profile.role)!==selectedRole))throw Object.assign(new Error("Perfil alterado"),{status:403});
         if(isDemoLoggedIn&&document.visibilityState==="visible"&&!reservationWrite.current&&!libraryBusy.current&&!structureBusy.current&&!savingSettings.current&&!closingYear.current){
           const tasks:Promise<unknown>[]=[loadSchedule(token,profile).catch(()=>{if(activeSession.current===token)setScheduleError("Não foi possível sincronizar a agenda. Tentaremos novamente.");})];
@@ -982,7 +1062,7 @@ export default function Home() {
     window.addEventListener("focus",onVisible);
     document.addEventListener("visibilitychange",onVisible);
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",onVisible);document.removeEventListener("visibilitychange",onVisible);};
-  },[token,expires,isDemoLoggedIn,selectedRole]);
+  },[token,expires,isDemoLoggedIn,selectedRole,mfaFactors.length]);
 
   if(restoringSession||restoreError){
     return <main className={styles.workspace}><section className={styles.panel} role="status">
@@ -1031,6 +1111,21 @@ export default function Home() {
               <span className={styles.roleTag}><Icon name={currentRole.icon} size={16} /> {currentRole.name}</span>
             </div>
 
+            {selectedRole==="admin"&&activeMenu==="Configurações"&&<section className={styles.panel} aria-labelledby="mfa-settings">
+              <h2 id="mfa-settings">Verificação em duas etapas</h2>
+              {mfaFactors.length>0?<><p>Ativada nesta conta.</p><p>Se perder o autenticador, procure o responsável pelo sistema. Não compartilhe a chave nem os códigos.</p></>:<>
+                {!mfaEnrollment?<><p>Adicione um aplicativo autenticador gratuito para proteger seu acesso.</p><button type="button" className={styles.primaryAction} disabled={busy} onClick={()=>void startMfa()}>Ativar verificação em duas etapas</button></>:<>
+                  <p>Leia o QR no autenticador ou digite a chave manualmente no aplicativo. Não compartilhe a chave.</p>
+                  {mfaEnrollment.qr&&<Image src={mfaEnrollment.qr} alt="QR de configuração do autenticador" width={176} height={176} unoptimized />}
+                  <p><code style={{overflowWrap:"anywhere"}}>{mfaEnrollment.secret}</code></p>
+                  <form className={styles.inlineEditor} onSubmit={verifyMfa}>
+                    <label>Código de 6 dígitos<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/></label>
+                    <div className={styles.editorActions}><button className={styles.primaryAction} type="submit" disabled={busy||mfaCode.length!==6}>Confirmar ativação</button><button type="button" className={styles.secondaryAction} disabled={busy} onClick={()=>void cancelMfaEnrollment()}>Cancelar</button></div>
+                  </form>
+                </>}
+                {mfaError&&<p role="alert">{mfaError}</p>}
+              </>}
+            </section>}
             <ActiveRoleContent saveSchoolSettings={saveSchoolSettings} structureWrite={structureWrite} libraryWrite={libraryWrite} classIds={classIds.current} studentIds={studentIds.current} authToken={token} directorAccess={directionTitle==="Diretor"} role={selectedRole!} menu={activeMenu} setActiveMenu={setActiveMenu} bookings={bookings} schoolYear={schoolYear} yearHistory={yearHistory} onYearClose={closeSchoolYear} settings={settings} setSettings={setSettings} accessEvents={accessEvents} loans={loans} setLoans={setLoans} users={users} setUsers={setUsers} classes={classes} setClasses={setClasses} students={students} setStudents={setStudents} spaces={spaces} setSpaces={setSpaces} username={username} libraryCancellations={libraryCancellations} onLibraryCancel={cancelLibraryLoan} onCreate={createBookings} onStatus={changeBookingStatus} />
             <footer className={styles.dashboardFooter}>Agenda Felício · Escola Estadual Felício Pereira de Araújo · Desenvolvido por Kaavora</footer>
           </div>
@@ -1070,10 +1165,17 @@ export default function Home() {
         <div className={styles.loginFormWrap}>
           <span className={styles.loginFormIcon}><Icon name="lock" size={22} /></span>
           <span className={styles.eyebrow}>ACESSO</span>
-          <h2>{changeRequired?"Alterar senha inicial":"Entrar"}</h2>
-          <p className={styles.loginFormDescription}>{changeRequired?"Crie sua senha pessoal para continuar.":"Entre com sua conta individual."}</p>
+          <h2>{mfaLogin?"Verificação em duas etapas":changeRequired?"Alterar senha inicial":"Entrar"}</h2>
+          <p className={styles.loginFormDescription}>{mfaLogin?"Abra o aplicativo autenticador e informe o código atual.":changeRequired?"Crie sua senha pessoal para continuar.":"Entre com sua conta individual."}</p>
           {authError&&<p role="alert" className={styles.infoStrip}>{authError}</p>}
-          {changeRequired?<form className={styles.loginForm} onSubmit={changeInitialPassword}>
+          {mfaLogin?<form className={styles.loginForm} onSubmit={verifyMfa}>
+            {mfaFactors.length>1&&<label>Autenticador<select value={mfaFactorId} onChange={e=>setMfaFactorId(e.target.value)}>{mfaFactors.map((factor,index)=><option key={factor.id} value={factor.id}>{factor.friendly_name||"Autenticador "+(index+1)}</option>)}</select></label>}
+            <label htmlFor="mfa-login-code">Código de 6 dígitos</label><input id="mfa-login-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value)}/>
+            {mfaError&&<p role="alert" className={styles.infoStrip}>{mfaError}</p>}
+            <button className={styles.loginSubmit} type="submit" disabled={busy||mfaCode.length!==6}>{busy?"Conferindo…":"Verificar código"}</button>
+            <button type="button" onClick={()=>void logout()} disabled={busy}>Voltar ao login</button>
+            <p>Perdeu o autenticador? Procure o responsável pelo sistema.</p>
+          </form>:changeRequired?<form className={styles.loginForm} onSubmit={changeInitialPassword}>
             <label htmlFor="new-password">Nova senha</label><input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/>
             <label htmlFor="confirm-password">Confirme a senha</label><input id="confirm-password" type="password" autoComplete="new-password" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/>
             <button className={styles.loginSubmit} disabled={busy} type="submit">{busy?"Salvando...":"Alterar senha"}</button><button type="button" onClick={()=>void logout()} disabled={busy}>Sair</button>
