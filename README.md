@@ -34,7 +34,6 @@ Os itens abaixo descrevem o comportamento esperado, não uma certificação de q
 
 Antes do uso definitivo, registrar evidências dos seguintes testes:
 
-- Rejeição de senhas comprometidas no servidor, inclusive fora da interface. A proteção nativa do Supabase não deve ser considerada ativa sem confirmação.
 - Limitação de tentativas de autenticação e recuperação sem bloqueio indevido de contas.
 - Matriz de permissões dos quatro perfis, incluindo chamadas diretas à API e políticas do banco.
 - MFA da direção com adesão e recuperação testadas antes de qualquer exigência obrigatória.
@@ -43,13 +42,17 @@ Antes do uso definitivo, registrar evidências dos seguintes testes:
 - Carga progressiva autenticada até 1500 usuários exclusivamente em ambiente autorizado, com limites e critérios de interrupção. Requisições HTTP isoladas não equivalem a usuários autenticados simultâneos.
 - Revisão dos botões, mensagens de erro e fluxos de cada perfil.
 
+A proteção nativa paga contra senhas comprometidas foi adiada. A checagem na interface não equivale à rejeição no servidor.
+
+Siga o [roteiro de homologação com a direção](docs/homologacao-direcao.md) para separar resultados locais, validação hospedada e recuperação do backup.
+
 Não utilizar dados reais de alunos ou funcionários nos testes. Não executar carga contra produção. Não realizar operações destrutivas ou contratar serviços pagos sem aprovação.
 
 ## Publicação e evidências
 
 Alterações devem passar por branch, pull request e CI aprovada antes da publicação em produção. Registrar commit, execução da CI, implantação e resultados dos testes; distinguir aprovação automatizada de homologação funcional.
 
-Referências de 05/12/2026:
+Referências históricas de 05/12/2026 (não representam a versão atual):
 
 - [CI do commit c27b77fa](https://github.com/dudewzz/Agenda-Felicio/actions/runs/47444842397): concluída com sucesso.
 - [Implantação original e4ab538c](https://vercel.com/du-d853/agenda-felicio/ArfqEeK7DAPs6ZTGy54zAgjL5FpT): READY.
