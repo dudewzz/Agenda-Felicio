@@ -45,7 +45,7 @@ test('direção salva, filtra, edita e remove um horário semanal', async ({ pag
   await page.getByRole('combobox', { name: 'Horário da aula' }).selectOption('2');
   await page.getByLabel('Sala', { exact: true }).fill('Sala 12');
   await page.getByRole('button', { name: 'Salvar horário' }).click();
-  await expect(page.getByRole('status')).toHaveText('Horário salvo na grade semanal.');
+  await expect(page.getByRole('status').filter({ hasText: 'Horário salvo na grade semanal.' })).toBeVisible();
   await expect(page.getByRole('button', { name: /João Silva, Quarta-feira, 2º horário/ })).toContainText('Sala 12');
 
   await page.getByRole('combobox', { name: 'Filtrar por horário' }).selectOption('2');
