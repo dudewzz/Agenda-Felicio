@@ -48,6 +48,10 @@ test('direção salva, filtra, edita e remove um horário semanal', async ({ pag
   await expect(page.getByRole('status').filter({ hasText: 'Horário salvo na grade semanal.' })).toBeVisible();
   await expect(page.getByRole('button', { name: /João Silva, Quarta-feira, 2º horário/ })).toContainText('Sala 12');
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('table', { name: 'Horários por dia da semana' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Quarta-feira', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('combobox', { name: 'Filtrar por horário' }).selectOption('2');
   await expect(page.getByRole('button', { name: /Maria Souza/ })).toHaveCount(0);
   await page.getByLabel('Buscar professor').fill('maria');
@@ -58,6 +62,7 @@ test('direção salva, filtra, edita e remove um horário semanal', async ({ pag
   await page.getByRole('button', { name: 'Salvar horário' }).click();
   await expect(page.getByRole('button', { name: /João Silva/ })).toContainText('Laboratório');
 
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('navigation').getByRole('button', { name: 'Visão geral', exact: true }).click();
   await menu(page).click();
   await expect(page.getByRole('button', { name: /João Silva/ })).toContainText('Laboratório');

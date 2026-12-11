@@ -69,6 +69,15 @@ export function TeacherWeeklySchedule({ access, request, teachers, saturday }: {
   const visibleDays = days.slice(0, saturday || draft?.weekday === 6 || entries.some(entry => entry.weekday === 6) ? 6 : 5);
   const visibleSlots = periods.filter(slot => !period || slot.number === period);
   const matches = entries.filter(entry => normalize(entry.staff_profiles.name).includes(normalize(search.trim())));
+  const week = visibleDays.map((day, index) => ({
+    day,
+    periods: visibleSlots.map(slot => ({
+      slot,
+      entries: matches.filter(entry => entry.weekday === index + 1 && entry.slot_id === slot.id)
+        .sort((a, b) => a.staff_profiles.name.localeCompare(b.staff_profiles.name, "pt-BR")),
+    })),
+  }));
+  const hasResults = week.some(day => day.periods.some(period => period.entries.length));
   const periodLabel = (slot: typeof periods[number]) => `${slot.number}º horário · ${slot.shift}`;
   const range = (slot: Slot) => `${slot.starts.slice(0, 5)}–${slot.ends.slice(0, 5)}`;
 
@@ -125,7 +134,16 @@ export function TeacherWeeklySchedule({ access, request, teachers, saturday }: {
     }}>Tentar novamente</button>
   </div>;
 
-  return <>
+  function renderEntry(entry: Entry, day: string, slot: typeof periods[number]) {
+    return <button key={entry.id} type="button" className={styles.weeklyScheduleEntry}
+      disabled={saving} aria-label={`Editar horário de ${entry.staff_profiles.name}, ${day}, ${periodLabel(slot)}`}
+      onClick={() => openEditor(entry)}>
+      <strong>{entry.staff_profiles.name}</strong>
+      <span>{entry.room}</span>
+    </button>;
+  }
+
+  return <div className={styles.weeklySchedule}>
     <div className={styles.inlineEditor}>
       <div className={styles.formTwoColumns}>
         <label>Buscar professor<input type="search" value={search}
@@ -186,26 +204,34 @@ export function TeacherWeeklySchedule({ access, request, teachers, saturday }: {
       </div>
     </form>}
     <section className={styles.panel} aria-label="Grade semanal">
-      {!matches.some(entry => visibleSlots.some(slot => slot.id === entry.slot_id)) &&
+      {!hasResults &&
         <p role="status">{entries.length ? "Nenhum horário encontrado com esses filtros." : "Nenhum horário cadastrado."}</p>}
-      <div className={styles.tableScroll}>
+      <div className={`${styles.tableScroll} ${styles.weeklyScheduleDesktop}`}>
         <table className={`${styles.dataTable} ${styles.weeklyScheduleTable}`} aria-label="Horários por dia da semana">
           <thead><tr><th scope="col">Horário</th>{visibleDays.map(day => <th scope="col" key={day}>{day}</th>)}</tr></thead>
-          <tbody>{visibleSlots.map(slot => <tr key={slot.id}>
+          <tbody>{visibleSlots.map((slot, index) => <tr key={slot.id}>
             <th scope="row">{periodLabel(slot)}<small>{range(slot)}</small></th>
-            {visibleDays.map((day, index) => <td key={day}>
-              {matches.filter(entry => entry.slot_id === slot.id && entry.weekday === index + 1)
-                .sort((a, b) => a.staff_profiles.name.localeCompare(b.staff_profiles.name, "pt-BR"))
-                .map(entry => <button key={entry.id} type="button" className={styles.weeklyScheduleEntry}
-                  disabled={saving} aria-label={`Editar horário de ${entry.staff_profiles.name}, ${day}, ${periodLabel(slot)}`}
-                  onClick={() => openEditor(entry)}>
-                  <strong>{entry.staff_profiles.name}</strong>
-                  <span>{entry.room}</span>
-                </button>)}
+            {week.map(({day, periods}) => <td key={day}>
+              {periods[index].entries.map(entry => renderEntry(entry, day, slot))}
             </td>)}
           </tr>)}</tbody>
         </table>
       </div>
+      {hasResults && <div className={styles.weeklyScheduleMobile}>
+        {week.map(({day, periods}) => (
+          <section key={day} className={styles.weeklyScheduleDay}>
+            <h3>{day}</h3>
+            {periods.some(period => period.entries.length) ? periods
+              .filter(period => period.entries.length)
+              .map(({slot, entries}) => (
+                <div key={slot.id} className={styles.weeklySchedulePeriod}>
+                  <h4>{periodLabel(slot)} <span>{range(slot)}</span></h4>
+                  {entries.map(entry => renderEntry(entry, day, slot))}
+                </div>
+              )) : <p>Sem horários para exibir.</p>}
+          </section>
+        ))}
+      </div>}
     </section>
-  </>;
+  </div>;
 }
