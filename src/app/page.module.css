@@ -4116,6 +4116,12 @@
   padding: 0;
 }
 
+.catalogEditorFields {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
 .weeklySchedule {
   min-width: 0;
 }

@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
 import { TeacherWeeklySchedule } from "./teacher-weekly-schedule";
+import { LibraryCatalog } from "./library-catalog";
 
 type AuthSession = {
   access_token: string;
@@ -212,6 +213,16 @@ const roles: Record<
         icon: "users",
         description:
           "Alunos organizados por ano e turma, com ficha individual.",
+      },
+      {
+        label: "Livros Didáticos",
+        icon: "book",
+        description: "Catálogo de livros por disciplina e ano ou série escolar.",
+      },
+      {
+        label: "Livros Literários",
+        icon: "book",
+        description: "Catálogo de livros por gênero literário.",
       },
       {
         label: "Empréstimos",
@@ -4594,6 +4605,18 @@ function ActiveRoleContent({
     return <AdminReservations {...reservation} delegate />;
   if (menu === "Visão geral")
     return <LibrarianOverview {...reservation} setActiveMenu={setActiveMenu} />;
+  if (reservation.authToken && (menu === "Livros Didáticos" || menu === "Livros Literários")) {
+    return (
+      <div className={styles.roleContent}>
+        <LibraryCatalog
+          key={menu}
+          category={menu === "Livros Didáticos" ? "textbook" : "literature"}
+          access={reservation.authToken}
+          request={reservation.request}
+        />
+      </div>
+    );
+  }
   return <LibrarianSection key={menu} {...reservation} title={menu} />;
 }
 
