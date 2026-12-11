@@ -4116,6 +4116,14 @@
   padding: 0;
 }
 
+.weeklySchedule {
+  min-width: 0;
+}
+
+.weeklyScheduleMobile {
+  display: none;
+}
+
 .weeklyScheduleTable {
   min-width: 720px;
   table-layout: fixed;
@@ -4155,8 +4163,69 @@
   border-color: #b91c24;
 }
 
-@media (max-width: 700px) {
-  .dataTable.weeklyScheduleTable {
-    min-width: 720px;
+@media (max-width: 760px) {
+  .weeklyScheduleDesktop {
+    display: none;
+  }
+
+  .weeklyScheduleMobile {
+    display: grid;
+    gap: 16px;
+  }
+
+  .weeklySchedule .formTwoColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .weeklySchedule .inlineEditor input,
+  .weeklySchedule .inlineEditor select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .weeklySchedule .editorActions button,
+  .weeklyScheduleEntry {
+    min-height: 44px;
+  }
+
+  .weeklyScheduleDay {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e4e4e7;
+  }
+
+  .weeklyScheduleDay:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .weeklyScheduleDay h3 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .weeklyScheduleDay p,
+  .weeklySchedulePeriod h4 {
+    margin: 0;
+    color: #52525b;
+    font-size: 13px;
+  }
+
+  .weeklySchedulePeriod h4 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    margin-bottom: 6px;
+  }
+
+  .weeklySchedulePeriod h4 span {
+    font-weight: 400;
+  }
+
+  .weeklyScheduleEntry {
+    padding: 10px 12px;
   }
 }
