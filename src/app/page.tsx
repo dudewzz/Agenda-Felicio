@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import type { FormEvent } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
+import { TeacherWeeklySchedule } from "./teacher-weekly-schedule";
 
 type AuthSession = {
   access_token: string;
@@ -25,6 +26,26 @@ function sessionHasMfa(access: string) {
     return claims.aal === "aal2";
   } catch {
     return false;
+  }
+}
+
+function sessionIdentity(access: string) {
+  try {
+    const claims = JSON.parse(
+      atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    return typeof claims.session_id === "string" ? claims.session_id : access;
+  } catch {
+    return access;
+  }
+}
+
+function storedSessionIdentity(value: string | null) {
+  try {
+    const saved = value ? (JSON.parse(value) as SavedSession) : null;
+    return typeof saved?.access === "string" ? sessionIdentity(saved.access) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -73,6 +94,11 @@ const roles: Record<
         label: "Espaços",
         icon: "building",
         description: "Cadastro, horários e situação dos espaços escolares.",
+      },
+      {
+        label: "Horários dos professores",
+        icon: "calendar",
+        description: "Grade semanal de professores e salas.",
       },
       {
         label: "Reservas",
@@ -653,6 +679,13 @@ type YearClosure = {
   graduated: number;
 };
 type ReservationProps = ManagementProps & {
+  request: (
+    path: string,
+    method: string,
+    access?: string,
+    body?: object,
+    prefer?: string,
+  ) => Promise<unknown>;
   saveSchoolSettings: (value: SchoolSettings) => Promise<boolean>;
   structureWrite: (action: string, args: object) => Promise<boolean>;
   libraryWrite: (operation: string, args: object) => Promise<boolean>;
@@ -4515,6 +4548,25 @@ function ActiveRoleContent({
     );
   }
   if (role === "admin") {
+    if (menu === "Horários dos professores" && reservation.authToken) {
+      return (
+        <div className={styles.roleContent}>
+          <SectionTitle
+            eyebrow="AGENDA"
+            title="Horários dos professores"
+            description="Consulte e edite a grade que se repete toda semana."
+          />
+          <TeacherWeeklySchedule
+            access={reservation.authToken}
+            request={reservation.request}
+            teachers={reservation.users.filter(
+              (user) => user.role === "Professor" && user.status === "Ativo",
+            )}
+            saturday={reservation.settings.saturday}
+          />
+        </div>
+      );
+    }
     if (menu === "Visão geral")
       return <AdminOverview {...reservation} setActiveMenu={setActiveMenu} />;
     if (menu === "Usuários") return <AdminUsers {...reservation} />;
@@ -5219,9 +5271,7 @@ export default function Home() {
     };
     if (remember) {
       try {
-        if (!localStorage.getItem(sessionKey))
-          localStorage.setItem(sessionKey, JSON.stringify(saved));
-        else throw new Error("Já existe uma sessão neste navegador.");
+        localStorage.setItem(sessionKey, JSON.stringify(saved));
         sessionStorage.removeItem(sessionKey);
         rememberedSession.current = true;
         return saved;
@@ -5267,11 +5317,12 @@ export default function Home() {
       : refresh();
   }
 
-  async function authRequest(
+  const authRequest = useRef(async function (
     path: string,
     method: string,
     access: string = "",
     body?: object,
+    prefer?: string,
   ) {
     const response = await fetch(authUrl + path, {
       method,
@@ -5279,6 +5330,7 @@ export default function Home() {
         apikey: apiKey,
         "Content-Type": "application/json",
         ...(access ? { Authorization: "Bearer " + access } : {}),
+        ...(prefer ? { Prefer: prefer } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
       cache: "no-store",
@@ -5288,7 +5340,7 @@ export default function Home() {
         status: response.status,
       });
     return response.status === 204 ? null : response.json();
-  }
+  }).current;
   async function readProfile(access: string) {
     const user = await authRequest("/auth/v1/user", "GET", access);
     const rows = await authRequest(
@@ -5446,11 +5498,13 @@ export default function Home() {
     if (restoreStarted.current) return;
     restoreStarted.current = true;
     async function restore() {
+      let localAtStart: string | null = null;
       try {
         let storage: Storage = sessionStorage;
         if (!storage.getItem(sessionKey)) {
           try {
-            if (localStorage.getItem(sessionKey)) storage = localStorage;
+            localAtStart = localStorage.getItem(sessionKey);
+            if (localAtStart) storage = localStorage;
           } catch {
             /* persistent storage unavailable */
           }
@@ -5472,7 +5526,9 @@ export default function Home() {
           status === 401 ||
           status === 403
         ) {
-          if (rememberedSession.current) localStorage.removeItem(sessionKey);
+          if (rememberedSession.current &&
+              storedSessionIdentity(localStorage.getItem(sessionKey)) === storedSessionIdentity(localAtStart))
+            localStorage.removeItem(sessionKey);
           sessionStorage.removeItem(sessionKey);
           sessionStorage.removeItem(menuKey);
           rememberedSession.current = false;
@@ -5489,9 +5545,9 @@ export default function Home() {
       if (
         rememberedSession.current &&
         event.storageArea === localStorage &&
-        (event.key === sessionKey || event.key === null) &&
-        event.newValue === null
+        (event.key === sessionKey || event.key === null)
       ) {
+        if (storedSessionIdentity(event.newValue) === sessionIdentity(activeSession.current)) return;
         activeSession.current = "";
         window.location.reload();
       }
@@ -5706,9 +5762,13 @@ export default function Home() {
     if (rememberedSession.current) {
       try {
         const stored = localStorage.getItem(sessionKey);
-        localStorage.removeItem(sessionKey);
-        if (stored)
-          access = (JSON.parse(stored) as SavedSession).access || access;
+        if (stored) {
+          const saved = JSON.parse(stored) as SavedSession;
+          if (sessionIdentity(saved.access) === sessionIdentity(access)) {
+            localStorage.removeItem(sessionKey);
+            access = saved.access;
+          }
+        }
       } catch {
         /* use the active access token */
       }
@@ -6146,6 +6206,7 @@ export default function Home() {
               </section>
             )}
             <ActiveRoleContent
+              request={authRequest}
               saveSchoolSettings={saveSchoolSettings}
               structureWrite={structureWrite}
               libraryWrite={libraryWrite}

@@ -107,3 +107,28 @@ test('sessão lembrada sobrevive ao fechamento e pede código após sair',async(
   await login(reopened);
   await expect(reopened.getByRole('heading',{name:'Verificação em duas etapas'})).toBeVisible();
 });
+
+test('Manter sessão substitui a sessão antiga pela confirmação em duas etapas',async({page,context})=>{
+  await rig(page,true);
+  await page.goto(app);
+  await login(page);
+  await expect(page.getByRole('heading',{name:'Verificação em duas etapas'})).toBeVisible();
+  await page.evaluate(()=>{
+    localStorage.setItem('agenda-felicio:session',JSON.stringify({
+      access:'sessao-antiga',refresh:'refresh-antigo',expiresAt:0,
+    }));
+  });
+  await page.getByLabel('Manter sessão neste dispositivo').check();
+  await page.getByLabel('Código de 6 dígitos').fill('123456');
+  await page.getByRole('button',{name:'Verificar código'}).click();
+  await expect(loggedIn(page)).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('agenda-felicio:session')).refresh))
+    .toBe('fake-refresh');
+  await page.close();
+
+  const reopened=await context.newPage();
+  const state=await rig(reopened,true);
+  await reopened.goto(app);
+  await expect(loggedIn(reopened)).toBeVisible();
+  expect(state.calls).toBe(0);
+});
