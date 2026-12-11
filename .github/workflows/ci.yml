@@ -38,6 +38,7 @@ jobs:
       - run: node database/tests/school-year-acceptance.mjs
       - run: node database/tests/direction-totp.mjs
       - run: node --test database/tests/library-catalog.mjs
+      - run: node --test database/tests/literary-loan-stock.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install playwright test
       - name: Carga isolada de 1500 acessos
