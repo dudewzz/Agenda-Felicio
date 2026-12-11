@@ -16,7 +16,21 @@ type Book = {
   copies: number;
   location: string;
   revision: number;
+  literary_checked_out: number;
 };
+type CatalogLoan = {
+  id: string;
+  quantity: number;
+  due_date: string;
+  returned_at: string | null;
+  cancelled_at: string | null;
+  students: {name: string} | null;
+};
+type Movement = {id: string; action: string; stock_delta: number; due_date: string; occurred_at: string};
+const movementLabels: Record<string, string> = {
+  borrow: "Empréstimo", edit: "Edição", return: "Devolução", cancel: "Cancelamento", remove: "Baixa do registro",
+};
+const shortDate = (value: string) => value.split("-").reverse().join("/");
 
 type Request = (path: string, method: string, access: string, body?: object) => Promise<unknown>;
 type TextField = "title" | "author" | "publisher" | "subject" | "school_grade" | "genre" | "location";
@@ -41,7 +55,7 @@ const emptyDraft: Draft = {
 };
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
 const collator = new Intl.Collator("pt-BR", {numeric: true, sensitivity: "base"});
-const columns = "id,title,author,publisher,subject,school_grade,genre,copies,location,revision";
+const columns = "id,title,author,publisher,subject,school_grade,genre,copies,location,revision,literary_checked_out";
 
 async function loadBooks(request: Request, access: string, category: CatalogCategory) {
   const books: Book[] = [];
@@ -55,10 +69,11 @@ async function loadBooks(request: Request, access: string, category: CatalogCate
   }
 }
 
-export function LibraryCatalog({category, access, request}: {
+export function LibraryCatalog({category, access, request, stockVersion = 0}: {
   category: CatalogCategory;
   access: string;
   request: Request;
+  stockVersion?: number;
 }) {
   const [books, setBooks] = useState<Book[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -69,6 +84,10 @@ export function LibraryCatalog({category, access, request}: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [openBook, setOpenBook] = useState<Book | null>(null);
+  const [catalogLoans, setCatalogLoans] = useState<CatalogLoan[]>([]);
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [detailsState, setDetailsState] = useState<"loading" | "ready" | "error">("loading");
   const [deleting, setDeleting] = useState(false);
   const writing = useRef(false);
 
@@ -82,7 +101,27 @@ export function LibraryCatalog({category, access, request}: {
       if (!cancelled) setLoadState("error");
     });
     return () => { cancelled = true; };
-  }, [access, category, reload, request]);
+  }, [access, category, reload, request, stockVersion]);
+
+  useEffect(() => {
+    if (!openBook) return;
+    let cancelled = false;
+    const id = encodeURIComponent(openBook.id);
+    Promise.all([
+      request("/rest/v1/loans?select=id,quantity,due_date,returned_at,cancelled_at,students(name)&book_id=eq." + id +
+        "&returned_at=is.null&cancelled_at=is.null&order=due_date", "GET", access),
+      request("/rest/v1/literary_loan_movements?select=id,action,stock_delta,due_date,occurred_at&book_id=eq." + id +
+        "&order=occurred_at.desc,id&limit=50", "GET", access),
+    ]).then(([loans, events]) => {
+      if (cancelled) return;
+      setCatalogLoans(loans as CatalogLoan[]);
+      setMovements(events as Movement[]);
+      setDetailsState("ready");
+    }).catch(() => {
+      if (!cancelled) setDetailsState("error");
+    });
+    return () => { cancelled = true; };
+  }, [access, openBook, request, stockVersion]);
 
   const detailFields = categoryFields[category];
   const fields = [...mainFields, ...detailFields, {key: "location", label: "Localização na biblioteca", max: 120} as const];
@@ -171,8 +210,8 @@ export function LibraryCatalog({category, access, request}: {
       setMessage(draft.id ? "Alterações salvas." : "Livro cadastrado.");
     } catch (cause) {
       const status = (cause as {status?: number})?.status;
-      setError(status === 409
-        ? "Outro acesso alterou este livro. Cancele a edição, atualize o catálogo e abra o livro novamente."
+      setError(status === 409 || status === 400 && draft.id && category === "literature"
+        ? "Confira se o livro foi alterado em outro acesso ou se a quantidade total é menor que a emprestada."
         : draft.id ? "Não foi possível salvar as alterações. Tente novamente."
           : "Não foi possível cadastrar o livro. Tente novamente.");
     } finally {
@@ -259,7 +298,8 @@ export function LibraryCatalog({category, access, request}: {
               <th scope="col">Livro</th>
               <th scope="col">Editora</th>
               {detailFields.map(({key, label}) => <th scope="col" key={key}>{label}</th>)}
-              <th scope="col">Exemplares</th>
+              <th scope="col">{category === "literature" ? "Total" : "Exemplares"}</th>
+              {category === "literature" && <><th scope="col">Disponíveis</th><th scope="col">Emprestados</th></>}
               <th scope="col">Localização</th>
               <th scope="col">Ações</th>
             </tr></thead>
@@ -268,13 +308,48 @@ export function LibraryCatalog({category, access, request}: {
               <td>{book.publisher}</td>
               {detailFields.map(({key}) => <td key={key}>{book[key]}</td>)}
               <td>{book.copies}</td>
+              {category === "literature" && <><td>{book.copies - (book.literary_checked_out ?? 0)}</td><td>{book.literary_checked_out ?? 0}</td></>}
               <td>{book.location}</td>
-              <td><button type="button" className={styles.secondaryAction} aria-label={`Editar ${book.title}`}
-                disabled={Boolean(draft)} onClick={() => edit(book)}>Editar</button></td>
+              <td><div className={styles.editorActions}>
+                <button type="button" className={styles.secondaryAction} aria-label={`Editar ${book.title}`}
+                  disabled={Boolean(draft)} onClick={() => edit(book)}>Editar</button>
+                {category === "literature" && <button type="button" className={styles.secondaryAction}
+                  aria-label={`Consultar empréstimos de ${book.title}`} onClick={() => {
+                    setDetailsState("loading");
+                    setOpenBook({...book});
+                  }}>Consultar empréstimos</button>}
+              </div></td>
             </tr>)}</tbody>
           </table>
         </div>}
     </section>
+    {openBook && <section className={styles.panel} aria-label={`Empréstimos de ${openBook.title}`}>
+      <div className={styles.tableHeading}>
+        <h3>{openBook.title}</h3>
+        <button type="button" className={styles.secondaryAction} onClick={() => setOpenBook(null)}>Fechar consulta</button>
+      </div>
+      {detailsState === "loading" ? <p role="status">Carregando empréstimos…</p>
+        : detailsState === "error" ? <p role="alert">Não foi possível consultar os empréstimos deste livro.</p>
+        : <>
+          <h4>Alunos com exemplares emprestados</h4>
+          {catalogLoans.length === 0 ? <p>Nenhum exemplar emprestado.</p> :
+            <div className={styles.tableScroll}><table className={styles.dataTable}>
+              <thead><tr><th scope="col">Aluno</th><th scope="col">Exemplares</th><th scope="col">Devolução prevista</th></tr></thead>
+              <tbody>{catalogLoans.map(loan => <tr key={loan.id}>
+                <td>{loan.students?.name ?? "Aluno"}</td><td>{loan.quantity}</td><td>{shortDate(loan.due_date)}</td>
+              </tr>)}</tbody>
+            </table></div>}
+          <h4>Movimentações recentes</h4>
+          {movements.length === 0 ? <p>Nenhuma movimentação registrada.</p> :
+            <div className={styles.tableScroll}><table className={styles.dataTable}>
+              <thead><tr><th scope="col">Ação</th><th scope="col">Variação no saldo disponível</th><th scope="col">Data</th></tr></thead>
+              <tbody>{movements.map(item => <tr key={item.id}>
+                <td>{movementLabels[item.action]}</td><td>{item.stock_delta > 0 ? "+" : ""}{item.stock_delta}</td>
+                <td>{new Date(item.occurred_at).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo"})}</td>
+              </tr>)}</tbody>
+            </table></div>}
+        </>}
+    </section>}
     {category === "textbook" && <TextbookLoans books={books} access={access} request={request}/>}
   </>;
 }

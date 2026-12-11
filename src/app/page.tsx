@@ -6,6 +6,7 @@ import Image from "next/image";
 import styles from "./page.module.css";
 import { TeacherWeeklySchedule } from "./teacher-weekly-schedule";
 import { LibraryCatalog } from "./library-catalog";
+import { RealtimeClient } from "@supabase/realtime-js";
 
 type AuthSession = {
   access_token: string;
@@ -542,6 +543,9 @@ const initialSpaces: SchoolSpace[] = [
   { name: "Biblioteca", type: "Leitura", capacity: "40 pessoas" },
 ];
 type LibraryLoan = {
+  bookId?: string;
+  quantity?: number;
+  revision?: number;
   createdBy?: string;
   createdAt?: string;
   id?: string;
@@ -690,6 +694,7 @@ type YearClosure = {
   graduated: number;
 };
 type ReservationProps = ManagementProps & {
+  stockVersion: number;
   request: (
     path: string,
     method: string,
@@ -3521,6 +3526,9 @@ function LibrarianSection({
   libraryWrite,
   classIds,
   studentIds,
+  request,
+  stockVersion,
+  authToken,
 }: ReservationProps & { title: string }) {
   const { ask, confirmation } = useConfirmation();
   const directory = studentDirectory(schoolClasses, students);
@@ -3536,6 +3544,13 @@ function LibrarianSection({
     [showLoan, setShowLoan] = useState(false),
     [message, setMessage] = useState("");
   const [checked, setChecked] = useState<string[]>([]);
+  const [catalogId, setCatalogId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [editingLoan, setEditingLoan] = useState<LibraryLoan | null>(null);
+  const [catalogOptions, setCatalogOptions] = useState<
+    {id: string; title: string; author: string; publisher: string; copies: number; literary_checked_out: number}[]
+  >([]);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [action, setAction] = useState<{
     kind: "return" | "cancel" | "warn";
     items: LibraryLoan[];
@@ -3546,6 +3561,27 @@ function LibrarianSection({
     if (action && dialog.current && !dialog.current.open)
       dialog.current.showModal();
   }, [action]);
+  useEffect(() => {
+    if (!authToken || (!showLoan && !editingLoan)) return;
+    const access = authToken;
+    let stopped = false;
+    async function loadOptions() {
+      const path = "/rest/v1/library_books?category=eq.literature&select=id,title,author,publisher,copies,literary_checked_out&order=id&limit=500";
+      const options: typeof catalogOptions = [];
+      let cursor = "";
+      while (!stopped) {
+        const rows = await request(path + cursor, "GET", access) as typeof catalogOptions;
+        options.push(...rows);
+        if (rows.length < 500) break;
+        cursor = "&id=gt." + encodeURIComponent(rows[rows.length - 1].id);
+      }
+      if (stopped) return;
+      setCatalogOptions(options.sort((a, b) => a.title.localeCompare(b.title, "pt-BR")));
+      setCatalogUnavailable(false);
+    }
+    void loadOptions().catch(() => { if (!stopped) setCatalogUnavailable(true); });
+    return () => { stopped = true; };
+  }, [authToken, editingLoan, request, showLoan, stockVersion]);
   const active = loans.filter((l) => loanActive(l, libraryCancellations));
   const overdue = active.filter(loanOverdue);
   const current = directory.find(
@@ -3669,24 +3705,76 @@ function LibrarianSection({
   async function addLoan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const id = selected && studentIds.get(selected);
-    if (!current || !id || !book.trim() || !due || due < todayKey()) {
+    if (!current || !id || (!catalogId && !book.trim()) || !due || due < todayKey()) {
       setMessage("Informe o título e uma data de devolução válida.");
       return;
     }
     if (
-      !(await libraryWrite("create_loan", {
+      !(await libraryWrite(catalogId ? "create_literary_loan" : "create_loan", {
         p_student: id,
-        p_book: book.trim(),
+        ...(catalogId ? { p_book_id: catalogId, p_quantity: Number(quantity) } : { p_book: book.trim() }),
         p_due: due,
       }))
     ) {
-      setMessage("Não foi possível registrar o empréstimo.");
+      setMessage(catalogId
+        ? "Não foi possível registrar o empréstimo. Confira os exemplares disponíveis."
+        : "Não foi possível registrar o empréstimo. Se o título estiver no catálogo, selecione a edição cadastrada.");
       return;
     }
     setBook("");
+    setCatalogId("");
+    setQuantity("1");
     setDue("");
     setShowLoan(false);
     setMessage("Empréstimo registrado.");
+  }
+  function openLiteraryEdit(loan: LibraryLoan) {
+    setMessage("");
+    setShowLoan(false);
+    setEditingLoan(loan);
+    setCatalogId(loan.bookId ?? "");
+    setQuantity(String(loan.quantity ?? 1));
+    setDue(loan.dueDate.split("/").reverse().join("-"));
+  }
+  async function saveLiteraryEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingLoan?.id || !editingLoan.revision || !catalogId || !due) return;
+    if (!await libraryWrite("edit_literary_loan", {
+      p_id: editingLoan.id, p_revision: editingLoan.revision,
+      p_book_id: catalogId, p_quantity: Number(quantity), p_due: due,
+    })) {
+      setMessage("Não foi possível editar. Confira a disponibilidade ou se outro acesso alterou o empréstimo.");
+      return;
+    }
+    setEditingLoan(null);
+    setCatalogId("");
+    setQuantity("1");
+    setDue("");
+    setMessage("Empréstimo atualizado.");
+  }
+  function catalogFields() {
+    return <>
+      <label>Livro literário do acervo
+        <select value={catalogId} required={Boolean(editingLoan)}
+          onChange={event => { setCatalogId(event.target.value); setQuantity("1"); }}>
+          <option value="">{editingLoan ? "Selecione o livro" : "Livro fora do acervo cadastrado"}</option>
+          {catalogId && !catalogOptions.some(item => item.id === catalogId) && editingLoan &&
+            <option value={catalogId}>{editingLoan.book}</option>}
+          {catalogOptions.map(item => {
+            const available = item.copies - (item.literary_checked_out ?? 0) +
+              (editingLoan?.bookId === item.id ? editingLoan.quantity ?? 1 : 0);
+            return <option key={item.id} value={item.id} disabled={available < 1}>
+              {item.title} · {item.author} · {item.publisher} · {available} disponíveis
+            </option>;
+          })}
+        </select>
+      </label>
+      {catalogUnavailable && <p role="alert">Não foi possível consultar o estoque do acervo.</p>}
+      {catalogId && <label>Quantidade de exemplares
+        <input type="number" inputMode="numeric" min={1} max={1000000} step={1} required
+          value={quantity} onChange={event => setQuantity(event.target.value)}/>
+      </label>}
+    </>;
   }
   function loanState(l: LibraryLoan) {
     return loanCancelled(l, libraryCancellations)
@@ -3748,6 +3836,7 @@ function LibrarianSection({
               )}
               <td>
                 <strong>{l.book}</strong>
+                {l.bookId && <small>{l.quantity ?? 1} exemplar(es) do acervo literário</small>}
                 {l.createdBy && <small>Registrado por: {l.createdBy}</small>}
                 {(l.warnings || []).map((w, i) => (
                   <small key={i}>
@@ -3777,6 +3866,10 @@ function LibrarianSection({
               <td>
                 {loanActive(l, libraryCancellations) && (
                   <div className={styles.editorActions}>
+                    {l.bookId && (mode === "Empréstimos" || mode === "Ficha") &&
+                      <button type="button" className={styles.secondaryAction} onClick={() => openLiteraryEdit(l)}>
+                        Editar empréstimo
+                      </button>}
                     {mode !== "Avisos" && (
                       <button
                         className={styles.tableAction}
@@ -3819,6 +3912,20 @@ function LibrarianSection({
   );
   return (
     <div className={styles.roleContent}>
+      {editingLoan && <form className={styles.inlineEditor} aria-label="Editar empréstimo literário" onSubmit={saveLiteraryEdit}>
+        <h3>Editar empréstimo literário</h3>
+        <p>{editingLoan.name}</p>
+        {catalogFields()}
+        <label>Data prevista de devolução
+          <input type="date" min={todayKey()} value={due} onChange={event => setDue(event.target.value)} required/>
+        </label>
+        <div className={styles.editorActions}>
+          <button className={styles.primaryAction}>Salvar alterações do empréstimo</button>
+          <button type="button" className={styles.secondaryAction} onClick={() => {
+            setEditingLoan(null); setCatalogId(""); setQuantity("1"); setDue("");
+          }}>Cancelar edição</button>
+        </div>
+      </form>}
       {confirmation}
       {message && (
         <div role="status" className={styles.infoStrip}>
@@ -3851,6 +3958,9 @@ function LibrarianSection({
               className={styles.primaryAction}
               onClick={() => {
                 if (!showLoan) {
+                  setEditingLoan(null);
+                  setCatalogId("");
+                  setQuantity("1");
                   const d = new Date(todayKey() + "T12:00:00");
                   d.setDate(d.getDate() + settings.loanDays);
                   setDue(
@@ -3872,7 +3982,8 @@ function LibrarianSection({
           </div>
           {showLoan && (
             <form className={styles.inlineEditor} onSubmit={addLoan}>
-              <label>
+              {catalogFields()}
+              {!catalogId && <label>
                 Título do livro
                 <input
                   value={book}
@@ -3880,7 +3991,7 @@ function LibrarianSection({
                   required
                   maxLength={200}
                 />
-              </label>
+              </label>}
               <label>
                 Data prevista de devolução
                 <input
@@ -4613,6 +4724,7 @@ function ActiveRoleContent({
           category={menu === "Livros Didáticos" ? "textbook" : "literature"}
           access={reservation.authToken}
           request={reservation.request}
+          stockVersion={menu === "Livros Literários" ? reservation.stockVersion : 0}
         />
       </div>
     );
@@ -4939,6 +5051,7 @@ export default function Home() {
   const classIds = useRef(new Map<string, string>());
   const studentIds = useRef(new Map<string, string>());
   const libraryBusy = useRef(false);
+  const [stockVersion, setStockVersion] = useState(0);
   const libraryLoadVersion = useRef(0);
   async function loadLibrary(access: string) {
     const version = ++libraryLoadVersion.current;
@@ -4948,6 +5061,9 @@ export default function Home() {
       id: string;
       student_id: string;
       book: string;
+      book_id?: string | null;
+      quantity?: number;
+      revision?: number;
       borrowed_at: string;
       due_date: string;
       created_by: string;
@@ -5046,6 +5162,9 @@ export default function Home() {
           ...pupil,
           id: r.id,
           book: r.book,
+          bookId: r.book_id ?? undefined,
+          quantity: r.quantity ?? 1,
+          revision: r.revision,
           loanDate,
           dueDate: displayDate(r.due_date),
           createdBy: actorName(r.created_by),
@@ -5071,6 +5190,9 @@ export default function Home() {
     libraryBusy.current = true;
     try {
       await rpc(token, operation, args);
+      if (operation === "create_loan" || operation === "create_literary_loan" ||
+          operation === "edit_literary_loan" || operation === "change_loan")
+        setStockVersion(value => value + 1);
       try {
         await loadLibrary(token);
       } catch {
@@ -5086,6 +5208,51 @@ export default function Home() {
       libraryBusy.current = false;
     }
   }
+  useEffect(() => {
+    if (!token || selectedRole !== "librarian" || !isDemoLoggedIn) return;
+    let connected = false;
+    let stopped = false;
+    let queued: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      if (stopped || activeSession.current !== token) return;
+      setStockVersion(value => value + 1);
+      if (!libraryBusy.current) void loadLibrary(token).catch(() => {});
+    };
+    const scheduleSync = () => {
+      if (queued) clearTimeout(queued);
+      queued = setTimeout(sync, 120);
+    };
+    const fallback = setInterval(() => {
+      if (!connected && document.visibilityState === "visible") sync();
+    }, 5000);
+    window.addEventListener("focus", sync);
+    const client = token.split(".").length === 3
+      ? new RealtimeClient(authUrl.replace(/^http/, "ws") + "/realtime/v1", {params: {apikey: apiKey}})
+      : null;
+    if (client) {
+      void client.setAuth(token).then(() => {
+        if (stopped) return;
+        client.channel("library-catalog-stock")
+          .on("postgres_changes", {event: "*", schema: "public", table: "library_books", filter: "category=eq.literature"}, scheduleSync)
+          .on("postgres_changes", {event: "*", schema: "public", table: "loans"}, scheduleSync)
+          .subscribe(status => {
+            connected = status === "SUBSCRIBED";
+            if (connected) scheduleSync();
+          });
+      }).catch(() => {});
+    }
+    return () => {
+      stopped = true;
+      clearInterval(fallback);
+      if (queued) clearTimeout(queued);
+      window.removeEventListener("focus", sync);
+      if (client) {
+        void client.removeAllChannels();
+        client.disconnect();
+      }
+    };
+  }, [token, selectedRole, isDemoLoggedIn]);
+
   const structureBusy = useRef(false);
   async function structureWrite(action: string, args: object) {
     if (!token || selectedRole !== "admin" || structureBusy.current)
@@ -6229,6 +6396,7 @@ export default function Home() {
               </section>
             )}
             <ActiveRoleContent
+              stockVersion={stockVersion}
               request={authRequest}
               saveSchoolSettings={saveSchoolSettings}
               structureWrite={structureWrite}
