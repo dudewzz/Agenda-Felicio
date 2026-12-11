@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import styles from "./page.module.css";
+import { TextbookLoans } from "./textbook-loans";
 
 export type CatalogCategory = "textbook" | "literature";
 
@@ -68,6 +69,7 @@ export function LibraryCatalog({category, access, request}: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const writing = useRef(false);
 
   useEffect(() => {
@@ -96,6 +98,7 @@ export function LibraryCatalog({category, access, request}: {
   }
 
   function edit(book?: Book) {
+    setDeleting(false);
     setError("");
     setMessage("");
     setDraft(book ? {
@@ -106,6 +109,31 @@ export function LibraryCatalog({category, access, request}: {
       school_grade: book.school_grade ?? "",
       genre: book.genre ?? "",
     } : emptyDraft);
+  }
+
+  async function remove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft?.id || writing.current) return;
+    writing.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await request("/rest/v1/rpc/archive_library_book", "POST", access, {
+        p_book_id: draft.id, p_revision: draft.revision,
+      });
+      setBooks(previous => previous.filter(book => book.id !== draft.id));
+      setDraft(null);
+      setDeleting(false);
+      setMessage("Livro excluído do catálogo.");
+      refreshCatalog();
+    } catch (cause) {
+      setError((cause as {status?: number})?.status === 409
+        ? "Não foi possível excluir. Confira se existem exemplares emprestados ou se o livro foi alterado em outro acesso."
+        : "Não foi possível excluir o livro. Tente novamente.");
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -187,7 +215,18 @@ export function LibraryCatalog({category, access, request}: {
       </div>
     </div>
     {message && <p role="status">{message}</p>}
-    {draft && <form className={styles.inlineEditor} aria-label={draft.id ? "Editar livro" : "Cadastro de livro"} onSubmit={save}>
+    {draft && deleting && <form className={styles.inlineEditor} aria-label="Confirmar exclusão do livro" onSubmit={remove}>
+      <h3>Excluir livro do catálogo?</h3>
+      <p>{draft.title} · {draft.author}</p>
+      <p>O livro sairá do catálogo. O histórico de empréstimos será preservado.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className={styles.editorActions}>
+        <button type="submit" className={styles.dangerAction} disabled={saving}>Confirmar exclusão</button>
+        <button type="button" className={styles.secondaryAction} disabled={saving}
+          onClick={() => { setDeleting(false); setError(""); }}>Manter livro</button>
+      </div>
+    </form>}
+    {draft && !deleting && <form className={styles.inlineEditor} aria-label={draft.id ? "Editar livro" : "Cadastro de livro"} onSubmit={save}>
       <h3>{draft.id ? "Editar livro" : "Cadastrar livro"}</h3>
       <fieldset className={styles.catalogEditorFields} disabled={saving}>
         <div className={styles.formTwoColumns}>
@@ -205,6 +244,8 @@ export function LibraryCatalog({category, access, request}: {
       <div className={styles.editorActions}>
         <button type="submit" className={styles.primaryAction} disabled={saving}>Salvar livro</button>
         <button type="button" className={styles.secondaryAction} disabled={saving} onClick={() => setDraft(null)}>Cancelar</button>
+        {draft.id && <button type="button" className={styles.dangerAction} disabled={saving}
+          onClick={() => { setDeleting(true); setError(""); }}>Excluir livro</button>}
       </div>
     </form>}
     <section className={styles.panel} aria-label="Catálogo de livros">
@@ -234,5 +275,6 @@ export function LibraryCatalog({category, access, request}: {
           </table>
         </div>}
     </section>
+    {category === "textbook" && <TextbookLoans books={books} access={access} request={request}/>}
   </>;
 }
