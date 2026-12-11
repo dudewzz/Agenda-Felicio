@@ -8,6 +8,26 @@ const table = page => page.getByRole('table', {name: 'Livros cadastrados'});
 
 async function connect(page, books, id, hooks = {}) {
   await mockAuth(page, {profile: {id, role: 'librarian'}});
+  const loans = [];
+  await page.route(api + '/textbook_loans?*', route => route.fulfill({json: loans}));
+  await page.route(api + '/rpc/textbook_teachers', route => route.fulfill({json: [{id: 't1', name: 'Professora Joana'}]}));
+  await page.route(api + '/rpc/borrow_textbooks', route => {
+    const {p_book_id, p_teacher_id, p_quantity} = route.request().postDataJSON();
+    expect(p_teacher_id).toBe('t1');
+    loans.push({id: 'loan', book_id: p_book_id, book_title: books.find(book => book.id === p_book_id).title,
+      teacher_name: 'Professora Joana', borrowed: p_quantity, returned: 0, created_at: '2026-12-11T12:00:00Z'});
+    return route.fulfill({json: null});
+  });
+  await page.route(api + '/rpc/return_textbooks', route => {
+    const {p_loan_id, p_quantity} = route.request().postDataJSON();
+    loans.find(loan => loan.id === p_loan_id).returned += p_quantity;
+    return route.fulfill({json: null});
+  });
+  await page.route(api + '/rpc/archive_library_book', route => {
+    const {p_book_id} = route.request().postDataJSON();
+    books.splice(books.findIndex(book => book.id === p_book_id), 1);
+    return route.fulfill({json: null});
+  });
   await page.route(api + '/library_books?*', route => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const category = new URL(route.request().url()).searchParams.get('category').slice(3);
@@ -86,5 +106,42 @@ test('bibliotecárias compartilham o catálogo e cada aba mantém sua própria c
     await expect(table(page).getByText('Estante C')).toBeVisible();
   } finally {
     await second.close();
+  }
+});
+
+test('registra lote por professor, devolve em etapas e exclui do catálogo sem apagar o histórico', async ({page}) => {
+  const books = [
+    {id: 'didatico', category: 'textbook', title: 'Matemática na escola', author: 'Autora A', publisher: 'Editora A',
+      subject: 'Matemática', school_grade: '6º ano', genre: null, copies: 12, location: 'Estante A', revision: 1},
+    {id: 'literario', category: 'literature', title: 'Contos', author: 'Autor B', publisher: 'Editora B',
+      subject: null, school_grade: null, genre: 'Conto', copies: 4, location: 'Estante B', revision: 1},
+  ];
+  await connect(page, books, '00000000-0000-4000-8000-000000000024');
+  await menu(page, 'Livros Didáticos').click();
+  await page.getByRole('button', {name: 'Registrar empréstimo de didáticos'}).click();
+  const borrow = page.getByRole('form', {name: 'Novo empréstimo de didáticos'});
+  await borrow.getByRole('combobox', {name: 'Livro didático'}).selectOption('didatico');
+  await borrow.getByRole('combobox', {name: 'Professor solicitante'}).selectOption('t1');
+  await borrow.getByLabel('Quantidade emprestada').fill('10');
+  await borrow.getByRole('button', {name: 'Salvar empréstimo'}).click();
+  const history = page.getByRole('table', {name: 'Histórico de empréstimos de didáticos'});
+  const row = history.getByRole('row').filter({hasText: 'Professora Joana'});
+  await expect(row.getByRole('cell').nth(3)).toHaveText('10');
+  for (const [amount, returned, pending] of [['4', '4', '6'], ['6', '10', '0']]) {
+    await row.getByRole('button', {name: 'Registrar devolução'}).click();
+    const form = page.getByRole('form', {name: 'Devolução de didáticos'});
+    await form.getByLabel('Quantidade devolvida nesta entrega').fill(amount);
+    await form.getByRole('button', {name: 'Salvar devolução'}).click();
+    await expect(row.getByRole('cell').nth(4)).toHaveText(returned);
+    await expect(row.getByRole('cell').nth(5)).toHaveText(pending);
+  }
+  for (const [name, title] of [['Livros Didáticos', 'Matemática na escola'], ['Livros Literários', 'Contos']]) {
+    await menu(page, name).click();
+    await page.getByRole('button', {name: 'Editar ' + title, exact: true}).click();
+    await page.getByRole('button', {name: 'Excluir livro', exact: true}).click();
+    await page.getByRole('button', {name: 'Confirmar exclusão'}).click();
+    await expect(page.getByText('Livro excluído do catálogo.', {exact: true})).toBeVisible();
+    await expect(page.getByText('Nenhum livro cadastrado nesta categoria.')).toBeVisible();
+    if (name === 'Livros Didáticos') await expect(row).toBeVisible();
   }
 });

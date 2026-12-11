@@ -48,3 +48,42 @@ test('catálogo compartilhado preserva categorias, dados e permissões da biblio
     await db.close();
   }
 });
+
+test('empréstimos em lote controlam saldo, devoluções parciais e exclusão sem perder histórico', async () => {
+  const {db, as, actors} = await createFixture();
+  try {
+    for (const migration of ['library-catalog', 'textbook-loans']) {
+      await db.exec(await readFile(new URL('../' + migration + '.sql', import.meta.url), 'utf8'));
+    }
+    const borrow = 'select public.borrow_textbooks($1,$2,$3)';
+    const giveBack = 'select public.return_textbooks($1,$2)';
+    const archive = 'select public.archive_library_book($1,$2)';
+    const {rows: [book]} = await as('librarian', save, textbook);
+    const {rows: [story]} = await as('librarian', save, literature);
+    const teachers = await as('librarian', 'select * from public.textbook_teachers()');
+    assert.ok(teachers.rows.some(teacher => teacher.id === actors.teacher.id));
+    await assert.rejects(as('teacher', 'select * from public.textbook_teachers()'), {code: '42501'});
+    await assert.rejects(as('teacher', borrow, [book.id, actors.teacher.id, 1]), {code: '42501'});
+    await assert.rejects(as('librarian', borrow, [book.id, actors.director.id, 1]), {code: 'PT409'});
+    await assert.rejects(as('librarian', borrow, [story.id, actors.teacher.id, 1]), {code: 'PT409'});
+    await as('librarian', borrow, [book.id, actors.teacher.id, 10]);
+    await assert.rejects(as('librarian', borrow, [book.id, actors.teacher.id, 3]), {code: 'PT409'});
+    await assert.rejects(as('librarian', archive, [book.id, book.revision]), {code: 'PT409'});
+    await assert.rejects(as('librarian', save, [...textbook.slice(0, 7), 9, book.location, book.id, book.revision]), {code: 'PT409'});
+    const {rows: [loan]} = await as('librarian', 'select * from public.textbook_loans where book_id=$1', [book.id]);
+    assert.equal(loan.teacher_name, 'QA teacher');
+    await as('librarian', giveBack, [loan.id, 4]);
+    await assert.rejects(as('librarian', giveBack, [loan.id, 7]), {code: 'PT409'});
+    assert.deepEqual((await as('librarian', 'select borrowed, returned from public.textbook_loans')).rows, [{borrowed: 10, returned: 4}]);
+    await as('librarian', giveBack, [loan.id, 6]);
+    await assert.rejects(as('teacher', archive, [book.id, book.revision]), {code: '42501'});
+    await as('librarian', archive, [book.id, book.revision]);
+    await as('librarian', archive, [story.id, story.revision]);
+    assert.deepEqual((await as('librarian', 'select title from public.library_books')).rows, []);
+    assert.deepEqual((await as('librarian', 'select book_title, borrowed, returned from public.textbook_loans')).rows,
+      [{book_title: 'Matemática', borrowed: 10, returned: 10}]);
+    assert.deepEqual((await as('teacher', 'select id from public.textbook_loans')).rows, []);
+  } finally {
+    await db.close();
+  }
+});
