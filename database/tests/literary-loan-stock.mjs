@@ -1,3 +1,4 @@
+import {PGlite} from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
@@ -71,6 +72,70 @@ test('acervo literário mantém estoque e histórico com devolução, edição, 
     assert.deepEqual(history.rows.map(x => x.action), ['borrow','cancel','edit','return']);
     assert.deepEqual((await as('teacher', 'select id from public.literary_loan_movements')).rows, []);
   } finally {
+    await db.close();
+  }
+});
+
+test('duas identidades da biblioteca conferem 2→1→2, cópia restaurada e conclusão letiva', async () => {
+  const {db, as, actors} = await createFixture();
+  let restored;
+  try {
+    for (const migration of ['library-catalog', 'textbook-loans', 'literary-loan-stock']) {
+      await db.exec(await readFile(new URL('../' + migration + '.sql', import.meta.url), 'utf8'));
+    }
+    const observer = {id: crypto.randomUUID(), session: crypto.randomUUID()};
+    await db.query('insert into auth.users(id) values ($1)', [observer.id]);
+    await db.query("insert into auth.sessions(id,user_id,aal) values ($1,$2,'aal1')", [observer.session,observer.id]);
+    await db.query("insert into public.staff_profiles(id,role,name,must_change_password) values ($1,'librarian','QA Observadora',false)", [observer.id]);
+    actors.observer = observer;
+
+    const query = async (client, sql, params = []) => (await client.query(sql, params)).rows;
+    const [{id: group}] = await query(db, "insert into public.classes(grade,label) values (12,'QA') returning id");
+    const [{id: student}] = await query(db, "insert into public.students(name,class_id) values ('QA Formando',$1) returning id", [group]);
+    const [{school_year: year}] = await query(db, 'select school_year from public.school_settings');
+    const [{day: due}] = await query(db, "select (timezone('America/Sao_Paulo',now())::date + 10)::text as day");
+    const save = 'select * from public.save_library_book($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)';
+    const [textbook] = (await as('librarian', save,
+      ['textbook','Matemática em prática','Autoria QA','Editora QA','Matemática','7º ano',null,4,'Estante D',null,null])).rows;
+    const [literary] = (await as('librarian', save,
+      ['literature','A viagem de Lia','Autoria QA','Editora QA',null,null,'Conto',2,'Estante L',null,null])).rows;
+
+    const count = 'select category,copies,literary_checked_out as borrowed,copies-literary_checked_out as available from public.library_books where id=$1';
+    const stock = async id => (await as('observer', count, [id])).rows[0];
+    const available = n => ({category:'literature', copies:2, borrowed:2-n, available:n});
+    const didactic = {category:'textbook', copies:4, borrowed:0, available:4};
+    assert.deepEqual(await stock(literary.id), available(2));
+    assert.deepEqual(await stock(textbook.id), didactic);
+    const [loan] = (await as('librarian','select public.create_literary_loan($1,$2,$3,$4) as id',
+      [student,literary.id,1,due])).rows;
+    assert.deepEqual(await stock(literary.id), available(1));
+    assert.deepEqual(await stock(textbook.id), didactic);
+    const close = () => as('director','select public.close_school_year($1,$2::jsonb)',
+      [year, JSON.stringify({[student]:{from:group,action:'graduate'}})]);
+    await assert.rejects(close(), {code:'22023'});
+    assert.deepEqual(await query(db,'select school_year from public.school_settings'), [{school_year:year}]);
+
+    // A disposable PGlite snapshot proves the synthetic records round-trip,
+    // not the real GitHub artifact or the deployed Supabase backup procedure.
+    restored = await PGlite.create({loadDataDir: await db.dumpDataDir('gzip')});
+    assert.deepEqual(await query(restored,count,[literary.id]), [available(1)]);
+    assert.deepEqual(await query(restored,count,[textbook.id]), [didactic]);
+    assert.deepEqual(await query(restored,'select book_id,quantity,returned_at from public.loans where id=$1',[loan.id]),
+      [{book_id:literary.id,quantity:1,returned_at:null}]);
+    const movements = 'select action,stock_delta from public.literary_loan_movements where loan_id=$1 order by occurred_at,id';
+    assert.deepEqual(await query(restored,movements,[loan.id]), [{action:'borrow',stock_delta:-1}]);
+
+    await as('librarian',"select public.change_loan($1::uuid[],'return',null)",[[loan.id]]);
+    assert.deepEqual(await stock(literary.id), available(2));
+    assert.deepEqual(await stock(textbook.id), didactic);
+    assert.deepEqual(await query(db,movements,[loan.id]),
+      [{action:'borrow',stock_delta:-1},{action:'return',stock_delta:1}]);
+    await close();
+    assert.deepEqual(await query(db,'select school_year from public.school_settings'), [{school_year:year+1}]);
+    assert.deepEqual(await stock(literary.id), available(2));
+    assert.deepEqual(await stock(textbook.id), didactic);
+  } finally {
+    if (restored) await restored.close();
     await db.close();
   }
 });
